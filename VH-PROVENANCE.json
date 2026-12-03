@@ -1,0 +1,441 @@
+{
+  "scope": "VH source integrity inventory (LF-normalized SHA-256)",
+  "files": [
+    {
+      "path": "src/vh_engine/__init__.py",
+      "sha256": "c6d9024ab1e603c15e78f6374fcb507d33c525094ee5e41c965d4bf0662d92fc"
+    },
+    {
+      "path": "src/vh_engine/__main__.py",
+      "sha256": "188c028288242202ee584be2ecbf817e102641cfbbdb667c534c873eee739250"
+    },
+    {
+      "path": "src/vh_engine/bootstrap/__init__.py",
+      "sha256": "f37fbde0b196245efc04f985439bb2db71db8f7374fd2e58bcbdac70ee7023e9"
+    },
+    {
+      "path": "src/vh_engine/bootstrap/launch.py",
+      "sha256": "4ecf0d5f8255c9fa0f675c6e546f36eaff129f8650eaedd202326d3d2a02a83e"
+    },
+    {
+      "path": "src/vh_engine/bootstrap/setup.py",
+      "sha256": "e76465f84633e07f2c6c33a3478d52bd629f9144113694510e4e2ef66b44ac6f"
+    },
+    {
+      "path": "src/vh_engine/bootstrap/stable_update.py",
+      "sha256": "3693993ed723701ad568b7d9aa6672a2c76494aee028793276c48cac91763723"
+    },
+    {
+      "path": "src/vh_engine/bootstrap/storage.py",
+      "sha256": "9e022543da6d61ffe3775f4ed8cc8061459684cb39347eff81fb8af7f721a3f0"
+    },
+    {
+      "path": "src/vh_engine/bootstrap/updater.py",
+      "sha256": "904b11f9896074983efed66103ae2be88d7075b5e3bf364aa1dba742be1509f5"
+    },
+    {
+      "path": "src/vh_engine/cli.py",
+      "sha256": "99d2664862ae3cb2651d6712639b8e408e8aa9c4958fa1829b8548079e5ca7f8"
+    },
+    {
+      "path": "src/vh_engine/core/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "src/vh_engine/core/bundle.py",
+      "sha256": "624ec18c47fdda39e237337e605b08b471d2983700b2aedff7c7d8721012d975"
+    },
+    {
+      "path": "src/vh_engine/core/cards.py",
+      "sha256": "b16e05c1f15fbc3a27a075db4c9215d1f04014ae66510bc7444778f16aba3754"
+    },
+    {
+      "path": "src/vh_engine/core/catalog.py",
+      "sha256": "ce8fbdd6d0c29a202acfaae32eea82f20aa6f80a4db08cbb054940ff8875f369"
+    },
+    {
+      "path": "src/vh_engine/core/context.py",
+      "sha256": "a4931e377350324c7bf1e96267538bd28df03e3aad4a0a8e49683ec143c501f8"
+    },
+    {
+      "path": "src/vh_engine/core/crc.py",
+      "sha256": "32092db2b26a340ffd7310175208b62f013d1352dba8c1ca8550a83d1110ea71"
+    },
+    {
+      "path": "src/vh_engine/core/crypto.py",
+      "sha256": "2bc21fdc6c094bda934e942c2959fdca8fbed41754f09001db9dbd3e113a09d1"
+    },
+    {
+      "path": "src/vh_engine/core/game.py",
+      "sha256": "794b78488e9b42597c97d537a1e3c3dfc145ae61b66646f9fb643edc48530a66"
+    },
+    {
+      "path": "src/vh_engine/core/gate.py",
+      "sha256": "6de8d1d4ef0afed46da12bcd37c6ce47901c79a63c2a9b48376cdbd8f6e38b9f"
+    },
+    {
+      "path": "src/vh_engine/core/journal.py",
+      "sha256": "28a6d35d4d3baf5910040b4ea40f820a41c398ff2b80c378b635ee1f9596d131"
+    },
+    {
+      "path": "src/vh_engine/effects/__init__.py",
+      "sha256": "9b8b3bc60a1584dd991ddfb26089b340facec5ed7b0b4b52e7f79ed21658854f"
+    },
+    {
+      "path": "src/vh_engine/effects/builder.py",
+      "sha256": "0fb1a46f06464e056aa6200ac0081a3adf28e7f80d6ed876698af7e8262544d5"
+    },
+    {
+      "path": "src/vh_engine/effects/curve.py",
+      "sha256": "c229ead00d072cade9ee293bf2cd37053b2ea1cb5aaea18ae74343a7bf681ac0"
+    },
+    {
+      "path": "src/vh_engine/effects/framing.py",
+      "sha256": "9eba6cda84e72123cc98dc5ab9f33492237987d14c3e85de4ca3333debf3ce48"
+    },
+    {
+      "path": "src/vh_engine/errors.py",
+      "sha256": "ddde3d931491e99927554416453dfda8e02132d1e614d14b80b56165dcb0ae24"
+    },
+    {
+      "path": "src/vh_engine/formats/__init__.py",
+      "sha256": "290f79e822aa482d368ffb45b2173d5461708d267c288d0951793bc4fbc7d73a"
+    },
+    {
+      "path": "src/vh_engine/formats/audio_codec.py",
+      "sha256": "d47cc81b62defeef03418ffb9b4d83a03d165278a34922a8d51d0007f04fa331"
+    },
+    {
+      "path": "src/vh_engine/formats/bundle.py",
+      "sha256": "fc44bcadb4bb68b5122b9432229cff4afecf214f6ec1ff9ee650959c4a6ef3af"
+    },
+    {
+      "path": "src/vh_engine/formats/serialization.py",
+      "sha256": "e918ce08b155a241dea8f1289c69ce421312ef49210e36c35562852e9e41d642"
+    },
+    {
+      "path": "src/vh_engine/formats/texture_io.py",
+      "sha256": "3bbe6ac74ad919e759306cf26d0e48403d709f5d8c52b785c753155cee5f0c71"
+    },
+    {
+      "path": "src/vh_engine/formats/timeline.py",
+      "sha256": "87f47ae6cad7c44e2b5c83dc165ac5d435c5be6ec856f8eee2469133583293d6"
+    },
+    {
+      "path": "src/vh_engine/gui/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "src/vh_engine/gui/__main__.py",
+      "sha256": "42a8acf3ecf52c076469835b8034dfd8b9c5451d10e4138194a50e43844f9a26"
+    },
+    {
+      "path": "src/vh_engine/gui/animation_workspace.py",
+      "sha256": "989d01188a61fc4b395254afa71cfa60f6e909e820fe95a4f9dff0398e70c9f7"
+    },
+    {
+      "path": "src/vh_engine/gui/app.py",
+      "sha256": "ca58efa7db3230c0eef06c762cc309f4802004dcf9c93080491d3a9e7ff2c7c6"
+    },
+    {
+      "path": "src/vh_engine/gui/appearance.py",
+      "sha256": "431e8101a02bcfc19eeed49a037055f4b6acfe2ae9ac83901d3cce29de43e288"
+    },
+    {
+      "path": "src/vh_engine/gui/cardpick.py",
+      "sha256": "e110678887489b5e73cfc5155086dae8a1e17670049bbcdd2bdb85f2583e2260"
+    },
+    {
+      "path": "src/vh_engine/gui/effects_workspace.py",
+      "sha256": "386e2fd68705da8312d89f14da93ae6f7e99a3206dc48af6c58a694d2705cd60"
+    },
+    {
+      "path": "src/vh_engine/gui/help_ui.py",
+      "sha256": "fab7e64adf89263789e7f7ce7d03ba8f4f953826eab456e3081c73617629bf09"
+    },
+    {
+      "path": "src/vh_engine/gui/video_preview.py",
+      "sha256": "3d6ad6ce0d2890a8da5f2b60b18aa0b0f06927bd3a30aab98abe8da044183db6"
+    },
+    {
+      "path": "src/vh_engine/gui/widgets.py",
+      "sha256": "6f1d74c7957799bcc82c6ea5b4e360275a526db800e3fc5bfd87f54fe77dd3f4"
+    },
+    {
+      "path": "src/vh_engine/gui/worker.py",
+      "sha256": "c99a4f3c548d3f04d5122a201d11bc0d9ca3fa3550e0f0c46933589ea993e940"
+    },
+    {
+      "path": "src/vh_engine/history/__init__.py",
+      "sha256": "96617c0ccd0ff3c15c4b90d6681ba38a52494b43be09e8c3ca038d5f26022557"
+    },
+    {
+      "path": "src/vh_engine/history/crash_recovery.py",
+      "sha256": "4071383aec8d2a3ebbca7e3f03f9003babad5099ddf1b4fdc7b9c412e0569eb1"
+    },
+    {
+      "path": "src/vh_engine/history/maintenance.py",
+      "sha256": "6d4b8dbece5e48f7605680ab525490fcf7c389e2eec3faa214737b250129056e"
+    },
+    {
+      "path": "src/vh_engine/history/mod_history.py",
+      "sha256": "ea043fa9f6706fe7ed6e4f8324a652c74aaeddbda85dbb5e11bb2022992454fb"
+    },
+    {
+      "path": "src/vh_engine/history/native_restore.py",
+      "sha256": "3be283dd93fce52a298388e2aa1d5a66207884e87040a910479785581c7768df"
+    },
+    {
+      "path": "src/vh_engine/history/registry.py",
+      "sha256": "0895bc22ce4354e3819f394c93a99941ec2bef46d2d6ed8cc90f88485a0da5f3"
+    },
+    {
+      "path": "src/vh_engine/history/transactions.py",
+      "sha256": "bf792fcc620d843daad55fed69db20ad0015e99fdc289990e57f10ebb3630c93"
+    },
+    {
+      "path": "src/vh_engine/imaging/__init__.py",
+      "sha256": "27e07183764096c8a83f025f0187935c15f4b527924d2a9262b44ed29d56adba"
+    },
+    {
+      "path": "src/vh_engine/imaging/ai.py",
+      "sha256": "ffee666d55ef14cbaab390c1127e29fc18ecc5f5c2ba66fce4d91a7adb40e61a"
+    },
+    {
+      "path": "src/vh_engine/imaging/enhancement.py",
+      "sha256": "c70b51988c4944e2f413e244ffea5103970676cb9e22c56d583b8e0663fb82b8"
+    },
+    {
+      "path": "src/vh_engine/imaging/frame_reuse.py",
+      "sha256": "460de4bdd2c1f95374b5f6f73cb5e58c7dfb81f6a79cf0aec38bca8a417161d5"
+    },
+    {
+      "path": "src/vh_engine/imaging/framing.py",
+      "sha256": "b401ccc00108cbb2f080353324e315ba8722e125ca0b9255459ab05039592949"
+    },
+    {
+      "path": "src/vh_engine/imaging/matting.py",
+      "sha256": "109dff7e7671d64bd13343a78f390c57f3b97d53e9e37ed3a2216a8d79aa20ca"
+    },
+    {
+      "path": "src/vh_engine/imaging/media.py",
+      "sha256": "028c939ecbb4d9744d18c7f231f4e35d96c165fa9eabd08bb85edf95610a250d"
+    },
+    {
+      "path": "src/vh_engine/imaging/memory_budget.py",
+      "sha256": "9de8834b51fb2bb83cdc24f5b19b83948c887da218e64129647600dc0d7ddf00"
+    },
+    {
+      "path": "src/vh_engine/imaging/motion.py",
+      "sha256": "26cfbb73ff9c1c360497c821b41dc8f1eeac40241943c47a9985a67170bc56ee"
+    },
+    {
+      "path": "src/vh_engine/imaging/preview.py",
+      "sha256": "015518738699a2df822d3578f26cc24a01fdb981a2cd0e1db967ff63ec0fd0fd"
+    },
+    {
+      "path": "src/vh_engine/imaging/raster.py",
+      "sha256": "a5b56f6f9772089a1619601060cfd43267f8ff2042fb45dae8f634e7e386d7fe"
+    },
+    {
+      "path": "src/vh_engine/imaging/region_reuse.py",
+      "sha256": "ccf05d3dfb8d023adffdcd7222e0e55d4c312e6353922a6e96b97bcd9c9baa22"
+    },
+    {
+      "path": "src/vh_engine/imaging/render_plan.py",
+      "sha256": "2cc115539808cf96087ba0af3ee8ac8f52a709e71c9f25620547166b66461e8e"
+    },
+    {
+      "path": "src/vh_engine/installation/__init__.py",
+      "sha256": "a52271bb8d71a8a040508b9fcc05d4ecb6217106b643d7e96957ee83bf882a33"
+    },
+    {
+      "path": "src/vh_engine/installation/cardmap_import.py",
+      "sha256": "2169ba19614f6be25cb49419dc8838d704e1683e825187350da7dd82a5a1af72"
+    },
+    {
+      "path": "src/vh_engine/installation/cardmap.py",
+      "sha256": "49b8e629f3a8acb916785fbcc6e7dca58ada70315724e94c54294de46262cd73"
+    },
+    {
+      "path": "src/vh_engine/installation/diagnostics.py",
+      "sha256": "39ece70e8bb56c6077311d6660f637a47e59ecb398ed6f54176fe738060e3a77"
+    },
+    {
+      "path": "src/vh_engine/installation/game_catalog.py",
+      "sha256": "c00f2793bbd15a257ed53f4e26a23b1dd9f3012babd4a69607d6948e6075d022"
+    },
+    {
+      "path": "src/vh_engine/installation/index.py",
+      "sha256": "fd3acbc471c1f48c46b3e524aa7a149358a4e8925ec9431d49fd9f33272b8911"
+    },
+    {
+      "path": "src/vh_engine/installation/resources.py",
+      "sha256": "96b0f2f3bf5508c7a4b1925e395649bdfaa1d4a97f1427ff5e23fd9d2ca25535"
+    },
+    {
+      "path": "src/vh_engine/installation/settings.py",
+      "sha256": "37320bc2e1a211db27e59d98b1b3ee4327bccfdaafdcf73f9036e3c19f9169c0"
+    },
+    {
+      "path": "src/vh_engine/ops/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "src/vh_engine/ops/autosync.py",
+      "sha256": "e7025d3e508698be3385d149abc3a0a0bc7cb32603cddec4d949c2fb2083ec3b"
+    },
+    {
+      "path": "src/vh_engine/ops/cutin.py",
+      "sha256": "f8a86a26e41910926112a3de1bd61917cc7d4420e76832eace8bc06f8ad9a9fd"
+    },
+    {
+      "path": "src/vh_engine/ops/inventory.py",
+      "sha256": "9f0cf608413c809ce32cc42f912a9a5cf75b3204d307851a34b91e6943259089"
+    },
+    {
+      "path": "src/vh_engine/ops/mod_export.py",
+      "sha256": "c874bac7b8328f9c13503b4db97e8acc130a14a11ef540ed0319baf541a70fcd"
+    },
+    {
+      "path": "src/vh_engine/ops/passcodes.py",
+      "sha256": "d16e91f3ed889eea137e647614d4d250ccaf2c93ed3b5972b45b41a3f594a41d"
+    },
+    {
+      "path": "src/vh_engine/ops/private_archive.py",
+      "sha256": "df29770461fbdbba0154af073fd4970c8ec8d1aa1d267ca466f7dcc42b44c4e6"
+    },
+    {
+      "path": "src/vh_engine/ops/runfx.py",
+      "sha256": "e0ee2ff144f4009ec72a3d0b73664f88a443b0b50e217ff56adeb795907e7327"
+    },
+    {
+      "path": "src/vh_engine/ops/scene_inspect.py",
+      "sha256": "67d2f4a336a9afd2f7fa336c60a677d2836a91cfb5ea0956a55f03e9e9a188ce"
+    },
+    {
+      "path": "src/vh_engine/ops/sound.py",
+      "sha256": "5f7405f0755d88185db128d10140915f82831afc6b686cc48e52a046e8e3d27b"
+    },
+    {
+      "path": "src/vh_engine/ops/spine.py",
+      "sha256": "e384b6e37f552da9a17157a6f7326e5f4e199e88c051c6b7f57c1281d8fc3688"
+    },
+    {
+      "path": "src/vh_engine/ops/tx.py",
+      "sha256": "3c5d630897c57ed63317963e7c19d74bde77307be7773bd427975e5719c50afd"
+    },
+    {
+      "path": "src/vh_engine/ops/video/__init__.py",
+      "sha256": "797a0e24dbae92214962c285d8f35ad8d88b92138bfd49a7152d075dc0134deb"
+    },
+    {
+      "path": "src/vh_engine/ops/video/audio.py",
+      "sha256": "83c1c15bb968c5d3ac7173f9be567a7ba36cb864aee58f1687d0641e2c6c9092"
+    },
+    {
+      "path": "src/vh_engine/ops/video/cutin_flip.py",
+      "sha256": "5630e397f4efe93e2fb7fba3792bc4f700b920bc61576f38e7899a5c441c5b3e"
+    },
+    {
+      "path": "src/vh_engine/ops/video/frames.py",
+      "sha256": "17b4bf2d15d81bdee26c4ce8652097b534c4ef9183ff54c02590ce167a137d49"
+    },
+    {
+      "path": "src/vh_engine/ops/video/installed_preview.py",
+      "sha256": "d2f1d4864c694cc052acd85d0508a62fc7cec5e027616af273c142c72866deb7"
+    },
+    {
+      "path": "src/vh_engine/ops/video/keying.py",
+      "sha256": "de2bc03b7226262c6f263ce6caf3c45bc5c739ae9c67b501051bdec104023189"
+    },
+    {
+      "path": "src/vh_engine/ops/video/native.py",
+      "sha256": "fe13b9ede6655737f1d1eb957aea95439e702b3dcacc1784bbf1390e1ecf94e8"
+    },
+    {
+      "path": "src/vh_engine/ops/video/preview_cache.py",
+      "sha256": "3df241d194b8ee352a861b65cdf922773e4a5b689a58c92cd77698cf5bd47d4e"
+    },
+    {
+      "path": "src/vh_engine/ops/video/preview.py",
+      "sha256": "c98235fbf3fa89ec24840ba9647488c95f057311b7ba2352de892cf1cec2888b"
+    },
+    {
+      "path": "src/vh_engine/ops/video/runfx_flip.py",
+      "sha256": "4545ef5e05df6dcfce066cb73e468ae8965877f5428a812b6748cdf2c163052f"
+    },
+    {
+      "path": "src/vh_engine/pick.py",
+      "sha256": "d43bdf5a98e5635b584f92bee3fe5ffe07028042cc762172697f5387411875a6"
+    },
+    {
+      "path": "src/vh_engine/progress.py",
+      "sha256": "7ddbe939cc0b73af62eac78b081381af1c994ecda32db5a2e2d56e13796fc161"
+    },
+    {
+      "path": "src/vh_engine/spine/__init__.py",
+      "sha256": "f595b373a4fec52aca9ac072aad87a81ebdd3d5d4088d7b82ef625eb2469e5d7"
+    },
+    {
+      "path": "src/vh_engine/spine/atlas.py",
+      "sha256": "09d15308582c92f19cc3764d3a93124ff7a3dd08bc771004a9ed18a3dc6a1f27"
+    },
+    {
+      "path": "src/vh_engine/spine/bundle_reader.py",
+      "sha256": "8675754bdaec15c929a31323853ec01058c26070429c1c76f1606cdf4af1f568"
+    },
+    {
+      "path": "src/vh_engine/spine/catalog_preview.py",
+      "sha256": "b871349331c49a98f4959afcad3f99e50688515e42353ee858bbda3d5c69c2bb"
+    },
+    {
+      "path": "src/vh_engine/spine/discovery.py",
+      "sha256": "199b91584bf2a5b547908fce3bddc1029a75be4e1acafea4ab3dc8e3e2554fe0"
+    },
+    {
+      "path": "src/vh_engine/spine/input.py",
+      "sha256": "6cec7276614586c476ff0a9fc183d43360e659255a3babac38a76d0f1cfe6be5"
+    },
+    {
+      "path": "src/vh_engine/spine/install.py",
+      "sha256": "c515a92963a69c45b1efbc431e8efa5df44a70ad859bf25f794814708be52402"
+    },
+    {
+      "path": "src/vh_engine/spine/writer.py",
+      "sha256": "1c37fa00cc9f1662695f028116a871de85e7cf2ddddc1d776a0e40b45324a402"
+    },
+    {
+      "path": "src/vh_engine/studio/__init__.py",
+      "sha256": "b41ca2a0079da2c039e3a5e20b97771d6d1426e96cc6854fca35e930a0050266"
+    },
+    {
+      "path": "src/vh_engine/studio/job_runtime.py",
+      "sha256": "58a8e73a2b063fc717b44a058c13909421581ac622c30b903844ea783a9dfb52"
+    },
+    {
+      "path": "src/vh_engine/studio/selection.py",
+      "sha256": "3bfd620d8d098e5042461cdff447ee61439b0daddbd4ef93d03639b1db6a7988"
+    },
+    {
+      "path": "src/vh_engine/studio/services.py",
+      "sha256": "898d5cf866ad1ad4da539e789a060a5fcc63a1b5de91f69bc4f2925499f92e65"
+    },
+    {
+      "path": "src/vh_engine/studio/session.py",
+      "sha256": "dc90366adf9f53da357b57f44a85579017b014637734506e3668acaceaaea90e"
+    },
+    {
+      "path": "src/vh_engine/studio/studio_actions.py",
+      "sha256": "baa9402a7e28b9b3258bbe695472105aa101c977893270e7c13cfa0f4278e3fb"
+    },
+    {
+      "path": "src/vh_engine/studio/theme.py",
+      "sha256": "c70f15428882777ac032917e65d2ea9a3055f61f986f487685bdbdcbeceeac68"
+    },
+    {
+      "path": "src/vh_engine/studio/views.py",
+      "sha256": "970381c6f5c366b501ecda834128a7ab351f3efd8acd29af612fa2024df19c29"
+    }
+  ]
+}

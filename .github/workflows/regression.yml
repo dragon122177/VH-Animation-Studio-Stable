@@ -1,0 +1,31 @@
+name: VH regression tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11"]
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONNOUSERSITE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -e ".[gui,dev]"
+      - run: python -m compileall -q src tests
+      - name: Recovery, cache and preview safety
+        run: python -m pytest -q tests/test_crash_recovery.py tests/test_storage_maintenance.py tests/test_preview_cache.py tests/test_catalog_animation_preview.py tests/test_installed_preview.py
+      - name: Full regression suite
+        if: always()
+        run: python -m pytest -q

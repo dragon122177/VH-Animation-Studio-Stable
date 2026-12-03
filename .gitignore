@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.vh_runtime/
+.vh_updates/
+.vh-local-settings.json
+models/
+data/
+library/
+backups/
+*.log

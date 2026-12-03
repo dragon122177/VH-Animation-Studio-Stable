@@ -1,0 +1,155 @@
+"""Private archive round-trip contracts with synthetic native resources."""
+import hashlib
+from pathlib import Path
+from types import SimpleNamespace
+from zipfile import ZipFile
+import pytest
+
+from vh_engine.core.context import Ctx
+from vh_engine.core.crc import get_crc
+from vh_engine.core.journal import Journal,Record
+from vh_engine.errors import VHError
+from vh_engine.ops import private_archive as P, mod_export as E
+from vh_engine.history.native_restore import restore
+from vh_engine.studio.services import backup_name
+
+def sha(data):
+    return hashlib.sha1(data).hexdigest()[:16]
+
+@pytest.fixture
+def state(tmp_path,monkeypatch):
+    root=tmp_path/"game"
+    root.mkdir()
+    folder=tmp_path/"history"
+    j=Journal(folder)
+    ctx=Ctx(SimpleNamespace(root=root,group="test",abs=lambda rel:root/rel),journal=j,check_running=False)
+    monkeypatch.setattr(E,"_registered",lambda ctx:{14297})
+    card=14297
+    logical=f"Duel/Timeline/Duel/MonsterCutIn/tcg/P{card}/P{card}Timeline"
+    h=get_crc(logical)
+    rel=f"{h[:2]}/{h}"
+    path=root/rel
+    path.parent.mkdir()
+    path.write_bytes(b"modified")
+    media=b"source video"
+    digest=hashlib.sha256(media).hexdigest()
+    src=f"library/{card}/{digest}.mp4"
+    r=Record("cutin.video",card,meta={"native_video":True,"group":"test","original_hashes":{logical:sha(b"original")},
+            "sha":{rel:sha(b"modified")},"recipe":{"source":src,"sha256":digest,"settings":{"n":12}}})
+    r.modified[rel]=backup_name(rel)
+    backup=j.backup_path(r,rel)
+    backup.parent.mkdir(parents=True)
+    backup.write_bytes(b"original")
+    (folder/src).parent.mkdir(parents=True)
+    (folder/src).write_bytes(media)
+    j.commit(r)
+    return ctx,r,path,src,tmp_path
+
+def test_round_trip_and_restore(state):
+    ctx,r,path,src,out=state
+    other=Record("unrelated",99)
+    ctx.journal.commit(other)
+    archive=P.export_private(ctx,[r.id],out,"Collection")
+    assert archive.name=="Collection.vhmod.zip"
+    with ZipFile(archive) as z:
+        assert "private.json" in z.namelist() and src in z.namelist()
+        assert "Installation.txt" not in z.namelist()
+    assert P.import_private(ctx,archive)["already_registered"]==1
+    restore(ctx,[r])
+    assert path.read_bytes()==b"original"
+    (ctx.journal.folder/src).unlink()
+    result=P.import_private(ctx,archive)
+    assert result["imported"]==1 and path.read_bytes()==b"modified"
+    assert (ctx.journal.folder/src).read_bytes()==b"source video"
+    recovered=ctx.journal.load()
+    assert recovered[0]==other and recovered[1].id==r.id
+    restore(ctx,[recovered[1]])
+    assert path.read_bytes()==b"original"
+
+def test_conflicting_game_bytes_no_writes(state):
+    ctx,r,path,src,out=state
+    archive=P.export_private(ctx,[r.id],out,"Pack")
+    restore(ctx,[r])
+    path.write_bytes(b"updated game resource")
+    old=ctx.journal.file.read_bytes()
+    with pytest.raises(VHError,match="confirmation required"):
+        P.import_private(ctx,archive)
+    assert path.read_bytes()==b"updated game resource" and ctx.journal.file.read_bytes()==old
+
+def test_archive_missing_backup_blocked(state):
+    ctx,r,path,src,out=state
+    ctx.journal.backup_path(r,next(iter(r.modified))).unlink()
+    with pytest.raises(VHError,match="backup missing"):
+        P.export_private(ctx,[r.id],out,"Pack")
+    assert not (out/"Pack.vhmod.zip").exists()
+
+def test_public_archive_rejected(state):
+    ctx,r,path,src,out=state
+    archive=E.export_mod(ctx,[r.id],out,"Public")
+    with pytest.raises(VHError,match="not a VH private archive"):
+        P.import_private(ctx,archive)
+
+
+def test_unknown_unregistered_explicit_recovery(state):
+    ctx,r,path,src,out=state
+    archive=P.export_private(ctx,[r.id],out,"SFW")
+    restore(ctx,[r])
+    path.write_bytes(b"unknown test version")
+    review=P.inspect_private(ctx,archive)
+    assert review["rows"][0]["action"]=="replace_unregistered"
+    with pytest.raises(VHError,match="confirmation required"):
+        P.import_private(ctx,archive)
+    result=P.import_private(ctx,archive,approval=review["token"])
+    assert path.read_bytes()==b"modified"
+    rel=next(iter(r.modified))
+    assert (Path(result["recovery"])/f"P{r.card}"/"0000"/rel).read_bytes()==b"unknown test version"
+    assert ctx.journal.load()[0].id==r.id
+
+
+def test_adopt_matching_unregistered_without_overwriting(state):
+    ctx,r,path,src,out=state
+    archive=P.export_private(ctx,[r.id],out,"Pack")
+    ctx.journal._save([])
+    assert P.inspect_private(ctx,archive)["rows"][0]["action"]=="adopt"
+    result=P.import_private(ctx,archive)
+    assert result["imported"]==1 and ctx.journal.load()[0].id==r.id
+
+
+def test_registered_swap_and_swap_back(state):
+    from copy import deepcopy
+    ctx,r,path,src,out=state
+    sfw=P.export_private(ctx,[r.id],out,"SFW")
+    restore(ctx,[r])
+    other=deepcopy(r)
+    other.id="123456789abc"
+    other.meta["sha"][next(iter(r.modified))]=sha(b"NSFW variant")
+    other.meta["private_archive_name"]="NSFW"
+    rel=next(iter(r.modified))
+    backup=ctx.journal.backup_path(other,rel)
+    backup.parent.mkdir(parents=True)
+    backup.write_bytes(b"original")
+    path.write_bytes(b"NSFW variant")
+    ctx.journal.commit(other)
+    review=P.inspect_private(ctx,sfw)
+    assert review["rows"][0]["action"]=="replace_registered"
+    assert review["rows"][0]["existing"]=="NSFW"
+    result=P.import_private(ctx,sfw,approval=review["token"])
+    assert result["replaced"]==1 and path.read_bytes()==b"modified"
+    assert [x.id for x in ctx.journal.load()]==[r.id]
+    previous=result["previous_archives"][0]
+    review=P.inspect_private(ctx,previous)
+    P.import_private(ctx,previous,approval=review["token"])
+    assert path.read_bytes()==b"NSFW variant"
+    assert [x.id for x in ctx.journal.load()]==[other.id]
+
+
+def test_approval_invalidated_if_live_bytes_change(state):
+    ctx,r,path,src,out=state
+    archive=P.export_private(ctx,[r.id],out,"Pack")
+    restore(ctx,[r])
+    path.write_bytes(b"first unknown")
+    review=P.inspect_private(ctx,archive)
+    path.write_bytes(b"second unknown")
+    with pytest.raises(VHError,match="confirmation required"):
+        P.import_private(ctx,archive,approval=review["token"])
+    assert path.read_bytes()==b"second unknown" and ctx.journal.load()==[]
