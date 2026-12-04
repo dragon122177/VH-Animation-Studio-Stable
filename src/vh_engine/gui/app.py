@@ -130,13 +130,9 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
 
         self._scan_job = None
         self._scan_signature = None
-        self._sync_timer = QTimer(self)
-        self._sync_timer.timeout.connect(self._auto_scan)
-        self._sync_timer.start(60000)
         try:
             self._open_game(game_dir)
         except BaseException:
-            self._sync_timer.stop()
             self._unlisten()
             raise
 
@@ -437,7 +433,7 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
             self._scan_signature = None
             self._load_names()
             self.refresh()
-            QTimer.singleShot(0, self._auto_scan)
+            QTimer.singleShot(0, lambda: self._scan_sync(True))
         except VHError as e:
             self.ctx = None
             self.game_label.setText("Game not found")
@@ -564,7 +560,7 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
         self._inv = None
         self._fill_pickers()
         self.refresh()
-        QTimer.singleShot(0, self._auto_scan)
+        self.sync_label.setText("Local operation finished. Use Verify now to refresh integrity results.")
 
     def _settle(self):
         self._busy = 0
@@ -577,7 +573,6 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
             ev.ignore()
             return
         self._clear_preview_cache()
-        self._sync_timer.stop()
         self._tick.stop()
         self._unlisten()
         super().closeEvent(ev)
@@ -1075,7 +1070,7 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
         heading = QLabel("Animation library & integrity")
         heading.setObjectName("SectionTitle")
         v.addWidget(heading)
-        self.sync_label = QLabel("Automatic checks every 60 seconds. No automatic asset writes.")
+        self.sync_label = QLabel("Integrity is checked at startup or when you select Verify now / Check assets. No automatic asset writes.")
         self.sync_label.setWordWrap(True)
         v.addWidget(self.sync_label)
         self.sync_table = QTableWidget(0, 4)
@@ -1095,15 +1090,12 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
         v.addWidget(note)
         return w
 
-    def _auto_scan(self):
-        self._scan_sync(False)
-
     def _scan_sync(self, fresh=False):
         if not self.ctx or self._busy or self._scan_job is not None:
             return
         from vh_engine.ops.autosync import scan
         ctx = self.ctx
-        # Refresh active resource group on explicit check or directory changes.
+        # Refresh the active resource group on startup or explicit check.
         try:
             active = ctx.game._active_root(fresh=fresh)
             if active != ctx.game.root:
