@@ -92,3 +92,14 @@ def test_integrity_scan_is_startup_or_explicit_only():
     assert '_scan_sync' not in ast.unparse(methods['_after_change'])
     assert '_scan_sync(True)' in ast.unparse(methods['_open_game'])
     assert '_scan_sync(True)' in ast.unparse(methods['_tab_sync'])
+
+
+def test_update_restart_is_explicit_and_guarded():
+    import ast
+    methods = gui_methods()
+    update = ast.unparse(methods['_check_updates'])
+    restart = ast.unparse(methods['_restart_after_update'])
+    assert 'stage(root, manifest)' in update
+    assert 'self._restart_after_update()' in update
+    assert 'self._busy or self._jobs' in restart
+    assert 'self.close()' in restart

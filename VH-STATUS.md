@@ -47,3 +47,5 @@ The maintainer confirmed that the local 1.2.1 Avramax (P14297) MP4 hotfix worked
 1.3.12: estimated/calibratable game viewport, native key-driven framing, continuous preview, clipping diagnostics, safe fit, skeleton-only vertical offset and recipe persistence. Actual game camera and rendering not verified.
 
 1.3.13: startup and manual integrity checks only; recurring and post-operation scans removed. Windows/game validation pending.
+
+1.3.14: automatic verified-update relaunch, bounded lock handoff, staged-update retry and update success status. Regression cases added; Windows end-to-end restart validation pending.
