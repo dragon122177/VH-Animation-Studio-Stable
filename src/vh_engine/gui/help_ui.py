@@ -139,6 +139,7 @@ ACTIONS={
 "Verify now":"Refresh the integrity scan without automatically rebuilding animations.",
 "Rebuild selected":"Rebuild the selected native replacement using its saved source and settings on compatible resources.",
 "Restore registrations":"Repair missing supported registrations from history; not a video re-render.",
+"Unlink stale record…":"Archive a fully displaced native replacement record without touching game files, backups or source media. Active or shared resources are blocked.",
 "Browse…":"Open a source file picker.",
 "Folder…":"Select a source directory.",
 "Preview":"Open the preview using the selected options.",

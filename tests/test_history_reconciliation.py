@@ -132,3 +132,40 @@ def test_cutin_paths_and_ambiguous_scale():
     assert '/shared/P123' not in c.own_paths(catalog,12)
     catalog[p].append(c.base(12)+'/SD/0.9/P12')
     with pytest.raises(VHError,match='Ambiguous'): c.scale_dirs(catalog,12)
+
+
+def test_unlink_stale_preserves_game_and_backups(example):
+    from vh_engine.ops.autosync import unlink_stale
+    import json
+    example.game._active_root = lambda fresh=False: example.game.root
+    rec,a,b = add(example)
+    rec.created = []
+    b.unlink()
+    rec.meta = {'native_video':True, 'sha':{'a':tx.sha_of(a.read_bytes())}, 'recipe':{'source':'library/source.mp4'}}
+    example.journal.update([rec])
+    with pytest.raises(VHError, match='still matches'):
+        unlink_stale(example,1)
+    a.write_bytes(b'patch')
+    example.dry_run=True
+    assert unlink_stale(example,1) is None
+    assert example.journal.load()==[rec]
+    example.dry_run=False
+    path=Path(unlink_stale(example,1))
+    assert json.loads(path.read_text())['record']['id']==rec.id
+    assert not example.journal.load()
+    assert example.journal.backup_path(rec,'a').read_bytes()==b'original'
+    assert a.read_bytes()==b'patch'
+
+
+def test_unlink_stale_rejects_shared_resources(example):
+    from vh_engine.ops.autosync import unlink_stale
+    example.game._active_root = lambda fresh=False: example.game.root
+    rec,a,b = add(example)
+    rec.created=[]
+    rec.meta={'native_video':True,'sha':{'a':tx.sha_of(a.read_bytes())}}
+    example.journal.update([rec])
+    a.write_bytes(b'patch')
+    example.journal.commit(Record('cutin.clone',2,created=['a']))
+    with pytest.raises(VHError,match='shares'):
+        unlink_stale(example,1)
+    assert len(example.journal.load())==2
