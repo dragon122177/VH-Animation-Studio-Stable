@@ -1,5 +1,9 @@
 # Version history
 
+## 1.3.19 — Independent atlas page recovery
+
+- Record the active native decode page or pose reconstruction phase. After a native crash, preserve completed thumbnails, skip the identified interrupted page and recover other missing pages in separate processes under a shared time budget. Report exactly which pages could not be recovered. No changes to exact VH flipbooks, game files or export quality. Actual P22959 atlas validation remains pending.
+
 ## 1.3.18 — Isolated native Spine preview
 
 - Native installed-animation preview now decodes and reconstructs in a separate read-only process using verified temporary bundle snapshots. Completed page thumbnails survive native access violations, with explicit partial-result labels; no game writes. Validate texture dimensions before native decode and keep existing memory budgets. Inactive registrations have a clearer diagnostic. Exact VH flipbook decoding remains unchanged. Real game validation pending.

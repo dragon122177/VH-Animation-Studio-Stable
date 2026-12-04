@@ -123,3 +123,69 @@ def test_native_crash_without_checkpoint_is_clear(tmp_path):
     from vh_engine.spine.native_preview import _result
     with pytest.raises(VHError,match="No atlas pages could be safely decoded"):
         _result(tmp_path,["P1.png"],3221225477)
+
+
+def test_native_recovery_skips_crashed_page_and_continues(tmp_path,monkeypatch):
+    from vh_engine.spine import native_preview as N
+    from types import SimpleNamespace
+    from pathlib import Path
+    calls=[]
+    def worker(cmd,**kwargs):
+        root=Path(cmd[-1])
+        if "--page" not in cmd:
+            calls.append("initial")
+            N._save(root/"page-0.png",Image.new("RGBA",(4,4),(1,2,3,255)))
+            (root/"phase.txt").write_text("page:1",encoding="utf-8")
+            return SimpleNamespace(returncode=3221225477)
+        index=int(cmd[cmd.index("--page")+1])
+        calls.append(index)
+        assert index==2
+        N._save(root/"page-2.png",Image.new("RGBA",(4,4),(4,5,6,255)))
+        return SimpleNamespace(returncode=0)
+    monkeypatch.setattr(N.subprocess,"run",worker)
+    pages={name:{} for name in ("P1.png","P1_2.png","P1_3.png")}
+    frames,times,size,motion,mode,note,names=N.isolated(pages,{},"animation",lambda _:b"test")
+    assert calls==["initial",2]
+    assert mode=="atlas" and not motion and names==["P1.png","P1_3.png"]
+    assert "Skipped interrupted page P1_2.png" in note
+    assert "Recovered P1_3.png" in note
+
+
+def test_native_recovery_continues_after_second_worker_crash(tmp_path,monkeypatch):
+    from vh_engine.spine import native_preview as N
+    from types import SimpleNamespace
+    from pathlib import Path
+    calls=[]
+    def worker(cmd,**kwargs):
+        root=Path(cmd[-1])
+        if "--page" not in cmd:
+            (root/"phase.txt").write_text("page:0",encoding="utf-8")
+            return SimpleNamespace(returncode=3221225477)
+        i=int(cmd[cmd.index("--page")+1])
+        calls.append(i)
+        if i==1:
+            return SimpleNamespace(returncode=3221225477)
+        N._save(root/f"page-{i}.png",Image.new("RGBA",(4,4),(1,2,3,255)))
+        return SimpleNamespace(returncode=0)
+    monkeypatch.setattr(N.subprocess,"run",worker)
+    pages={name:{} for name in ("P1.png","P1_2.png","P1_3.png")}
+    frames,times,size,motion,mode,note,names=N.isolated(pages,{},"animation",lambda _:b"test")
+    assert calls==[1,2] and names==["P1_3.png"] and mode=="atlas"
+    assert "P1_2.png unavailable" in note and "1/3 pages" in note
+
+
+def test_native_render_crash_retains_pages_without_redecode(tmp_path,monkeypatch):
+    from vh_engine.spine import native_preview as N
+    from types import SimpleNamespace
+    from pathlib import Path
+    calls=[]
+    def worker(cmd,**kwargs):
+        calls.append(cmd)
+        root=Path(cmd[-1])
+        N._save(root/"page-0.png",Image.new("RGBA",(4,4),(1,2,3,255)))
+        (root/"phase.txt").write_text("render",encoding="utf-8")
+        return SimpleNamespace(returncode=3221225477)
+    monkeypatch.setattr(N.subprocess,"run",worker)
+    frames,times,size,motion,mode,note,names=N.isolated({"P1.png":{}},{},"animation",lambda _:b"test")
+    assert len(calls)==1 and mode=="atlas"
+    assert "Interrupted during Spine pose reconstruction" in note
