@@ -1294,6 +1294,12 @@ def main(argv=None, game_dir=None, storage_locked=False, storage_reclaimed=0, up
         app.setStyleSheet(studio_stylesheet())
         from vh_engine.installation.settings import setting
         from vh_engine.bootstrap.storage import maintain
+        # The pre-1.3.14 launcher can load this GUI in the process that applied
+        # the update. Refresh the simple package version for that first launch.
+        import importlib
+        import vh_engine
+        global __version__
+        __version__ = importlib.reload(vh_engine).__version__
         if not storage_locked:
             storage_reclaimed+=maintain()
         w = Main(game_dir or setting("VH_GAME"))

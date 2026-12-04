@@ -9,15 +9,18 @@ import time
 from .updater import lock
 
 
-def spawn_restart(root):
+def spawn_restart(root, applied=0):
     root = Path(root).resolve()
     if not sys.executable:
         raise RuntimeError('Python interpreter unavailable')
     env = os.environ.copy()
     env['PYTHONPATH'] = str(root / 'src')
     env['PYTHONNOUSERSITE'] = '1'
+    command = [sys.executable, '-m', 'vh_engine.bootstrap.launch', '--restart']
+    if applied:
+        command.append(f'--applied={applied}')
     return subprocess.Popen(
-        [sys.executable, '-m', 'vh_engine.bootstrap.launch', '--restart'],
+        command,
         cwd=str(root), env=env, close_fds=True,
     )
 

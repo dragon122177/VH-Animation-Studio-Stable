@@ -106,3 +106,19 @@ def test_restart_lock_normal_start_and_timeout_fail_closed(tmp_path, monkeypatch
         with pytest.raises(RuntimeError, match='already running'):
             with R.launch_lock(tmp_path, **options):
                 pytest.fail('Busy launcher must not start')
+
+
+def test_applied_update_relaunches_clean_interpreter(tmp_path, monkeypatch):
+    from vh_engine.bootstrap import launch as L, restart as R
+    from contextlib import nullcontext
+    from unittest.mock import Mock
+    monkeypatch.setattr(L, 'launch_lock', lambda root, wait: nullcontext())
+    monkeypatch.setattr(L, 'apply_pending', lambda root: 3)
+    spawn = Mock()
+    monkeypatch.setattr(L, 'spawn_restart', spawn)
+    assert L.main() == 0
+    assert spawn.call_args.kwargs == {'applied': 3}
+    run = Mock()
+    monkeypatch.setattr(R.subprocess, 'Popen', run)
+    R.spawn_restart(tmp_path, applied=3)
+    assert run.call_args.args[0][-2:] == ['--restart', '--applied=3']
