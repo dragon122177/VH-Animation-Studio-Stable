@@ -10,6 +10,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 
 from PIL import Image
 from vh_engine import progress
@@ -18,6 +19,8 @@ from vh_engine.errors import VHError
 MAX_INPUT=512*1024**2
 MAX_PIXELS=64*1024**2
 MAX_FRAMES=36
+RECOVERY_SECONDS=40
+PAGE_SECONDS=15
 
 
 def _save(path,image):
@@ -55,6 +58,9 @@ def _result(root,names,status):
     error=root/"error.txt"
     if error.is_file():
         reason+=error.read_text(encoding="utf-8",errors="replace")[:500]+" "
+    recovery=root/"recovery.txt"
+    if recovery.is_file():
+        reason+=recovery.read_text(encoding="utf-8",errors="replace")[:1200]+" "
     if not pages:
         raise VHError(reason+"No atlas pages could be safely decoded. Try the other quality (SD/HD). No game files changed.")
     missing=len(names)-len(pages)
@@ -82,18 +88,65 @@ def isolated(pages,doc,clip,read_bundle):
         (root/"input.json").write_text(json.dumps(
             {"pages":pages,"doc":doc,"clip":clip},ensure_ascii=True),encoding="utf-8")
         progress.step("Rendering native Spine in isolated read-only process")
-        cmd=[sys.executable,"-m","vh_engine.spine.native_preview",str(root)]
-        flags=getattr(subprocess,"CREATE_NO_WINDOW",0) if os.name=="nt" else 0
-        try:
-            completed=subprocess.run(cmd,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
-                                     timeout=120,creationflags=flags,check=False)
-            status=completed.returncode
-        except subprocess.TimeoutExpired:
-            status=124
+        status=_run(root,120)
+        if status:
+            _recover_pages(root,names)
         return _result(root,names,status)
 
 
-def _child(root):
+def _run(root,timeout,index=None):
+    cmd=[sys.executable,"-m","vh_engine.spine.native_preview"]
+    if index is not None:
+        cmd.extend(["--page",str(index)])
+    cmd.append(str(root))
+    flags=getattr(subprocess,"CREATE_NO_WINDOW",0) if os.name=="nt" else 0
+    try:
+        completed=subprocess.run(cmd,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                                 timeout=timeout,creationflags=flags,check=False)
+        return completed.returncode
+    except subprocess.TimeoutExpired:
+        return 124
+
+
+def _recover_pages(root,names):
+    """Never repeat a page identified as in-flight during the original crash."""
+    marker=root/"phase.txt"
+    phase=marker.read_text(encoding="utf-8",errors="replace")[:100] if marker.is_file() else ""
+    failed=None
+    if phase.startswith("page:"):
+        try:
+            i=int(phase[5:])
+            if 0<=i<len(names):
+                failed=i
+        except ValueError:
+            pass
+    messages=[]
+    if failed is not None:
+        messages.append("Interrupted at "+names[failed]+".")
+    elif phase=="render":
+        messages.append("Interrupted during Spine pose reconstruction.")
+    deadline=time.monotonic()+RECOVERY_SECONDS
+    for i,name in enumerate(names):
+        if (root/f"page-{i}.png").is_file():
+            continue
+        if i==failed:
+            messages.append("Skipped interrupted page "+name+".")
+            continue
+        remaining=deadline-time.monotonic()
+        if remaining<=0:
+            messages.append("Page recovery time budget reached.")
+            break
+        progress.step("Recovering individual atlas page "+name)
+        status=_run(root,min(PAGE_SECONDS,remaining),i)
+        if status or not (root/f"page-{i}.png").is_file():
+            messages.append(f"{name} unavailable (exit {status & 0xffffffff:#010x}).")
+        else:
+            messages.append("Recovered "+name+".")
+    if messages:
+        (root/"recovery.txt").write_text(" ".join(messages),encoding="utf-8")
+
+
+def _child(root,only_page=None):
     import UnityPy
     from vh_engine.spine import catalog_preview as C
     request=json.loads((root/"input.json").read_text(encoding="utf-8"))
@@ -103,6 +156,7 @@ def _child(root):
 
     def load(name):
         i=index[name]
+        (root/"phase.txt").write_text(f"page:{i}",encoding="utf-8")
         # Reject oversized declarations before decoding native pixel buffers.
         declared=pages[name].get("size")
         if declared:
@@ -125,10 +179,19 @@ def _child(root):
     def checkpoint(name,thumb):
         _save(root/f"page-{index[name]}.png",thumb)
 
+    if only_page is not None:
+        if not 0<=only_page<len(names):
+            raise VHError("Invalid isolated page index.")
+        name=names[only_page]
+        for page,thumb in C.page_thumbs({name:pages[name]},load):
+            checkpoint(page,thumb)
+        return
+
     try:
         if request["doc"] is None:
             raise VHError("No supported animation track.")
         regions,_=C.texture_regions(pages,load,checkpoint=checkpoint)
+        (root/"phase.txt").write_text("render",encoding="utf-8")
         frames,times=C.animate(request["doc"],request["clip"],regions)
         if not 2<=len(frames)<=MAX_FRAMES or len(frames)!=len(times):
             raise VHError("Unsupported animation sample count.")
@@ -141,8 +204,8 @@ def _child(root):
     except Exception as exc:
         (root/"error.txt").write_text(str(exc)[:500],encoding="utf-8")
     # Ordinary Python errors can still yield remaining page thumbnails.
-    # A native access violation cannot be caught here; the parent recovers
-    # only previously committed thumbnails and never repeats the bad decode.
+    # A native access violation is handled by the parent, which skips the
+    # interrupted page and isolates each remaining missing page.
     for name in names:
         if (root/f"page-{index[name]}.png").exists():
             continue
@@ -154,4 +217,9 @@ def _child(root):
 
 
 if __name__=="__main__":
-    _child(Path(sys.argv[1]))
+    if len(sys.argv)==2:
+        _child(Path(sys.argv[1]))
+    elif len(sys.argv)==4 and sys.argv[1]=="--page":
+        _child(Path(sys.argv[3]),only_page=int(sys.argv[2]))
+    else:
+        raise SystemExit("Invalid isolated preview arguments.")

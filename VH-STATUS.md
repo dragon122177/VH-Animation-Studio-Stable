@@ -57,3 +57,5 @@ The maintainer confirmed that the local 1.2.1 Avramax (P14297) MP4 hotfix worked
 1.3.17: fresh commit-pinned update checks, bounded parallel staging and verified download cache reuse; Windows/network validation pending.
 
 1.3.18: isolated native Spine preview, checkpointed partial atlas results and clearer inactive registration diagnostic; actual failing atlas still needs validation.
+
+1.3.19: native atlas page isolation, phase diagnostics and bounded recovery after a child crash; synthetic regression cases added, live game validation pending.
