@@ -120,7 +120,7 @@ def decode_frames(pages,names,load_page,limit=480):
     return result,dimensions
 
 
-def decode_installed(atlas_text,doc,clip,load_page,*,allow_native=False):
+def decode_installed(atlas_text,doc,clip,load_page,*,allow_native=False,native_decode=None):
     """Prefer exact VH reconstruction; use labeled native diagnostics when requested."""
     mode="flipbook"
     note=""
@@ -143,6 +143,8 @@ def decode_installed(atlas_text,doc,clip,load_page,*,allow_native=False):
         from vh_engine.spine import catalog_preview
         progress.step("Trying native Spine preview: "+str(flip_error))
         parsed=catalog_preview.parse(atlas_text.lstrip("\ufeff"))
+        if native_decode is not None:
+            return native_decode(parsed,doc,clip)
         try:
             if doc is None:
                 raise VHError("No supported animation track.")
@@ -176,7 +178,7 @@ def sequence(ctx,card,quality="HighEnd_HD",allow_native=False):
     if quality not in C.QUALITIES:
         raise VHError("Unknown animation quality.")
     if card not in CutinGate(ctx.game).mrks():
-        raise VHError(f"P{card}: no active animation registration.")
+        raise VHError(f"P{card}: no active animation registration. Select a card with an active cut-in in Catalog. No game files changed.")
     catalog=Catalog(ctx.game)
     prefix=f"{C.base(card)}/{quality}/"
     closure=C.closure(catalog,card)
@@ -226,7 +228,11 @@ def sequence(ctx,card,quality="HighEnd_HD",allow_native=False):
             raise VHError("Missing or ambiguous installed texture: "+stem)
         # UnityPy's image accessor decodes the stored RGBA32/BC7 texture.
         return matches[0].image
-    frames,times,dimensions,has_motion,mode,note,page_names=decode_installed(atlas_text,doc,clip,load_page,allow_native=allow_native)
+    def isolated_native(pages,doc,clip):
+        from vh_engine.spine.native_preview import isolated
+        return isolated(pages,doc,clip,lambda page:read(folder+"/"+page[:-4]))
+    frames,times,dimensions,has_motion,mode,note,page_names=decode_installed(
+        atlas_text,doc,clip,load_page,allow_native=allow_native,native_decode=isolated_native)
     if any(fingerprint(path)!=digest for path,digest in observed.items()):
         raise VHError("Installed resources changed during preview. Retry.")
     return {"frames":frames,"times":times,"dimensions":dimensions,"quality":quality,

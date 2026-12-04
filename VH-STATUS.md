@@ -55,3 +55,5 @@ The maintainer confirmed that the local 1.2.1 Avramax (P14297) MP4 hotfix worked
 1.3.16: installed animation preview native Spine/texture fallback; synthetic tests included, live game validation pending.
 
 1.3.17: fresh commit-pinned update checks, bounded parallel staging and verified download cache reuse; Windows/network validation pending.
+
+1.3.18: isolated native Spine preview, checkpointed partial atlas results and clearer inactive registration diagnostic; actual failing atlas still needs validation.

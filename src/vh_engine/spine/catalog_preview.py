@@ -67,7 +67,7 @@ def page_thumbs(pages,load):
     return out
 
 
-def texture_regions(pages,load):
+def texture_regions(pages,load,checkpoint=None):
     regions={}
     thumbs=[]
     total=region_bytes=0
@@ -84,6 +84,8 @@ def texture_regions(pages,load):
             thumb=sheet.copy()
             thumb.thumbnail((480,480),Image.Resampling.LANCZOS)
             thumbs.append((name,thumb))
+            if checkpoint is not None:
+                checkpoint(name,thumb)
             for key,meta in page["regions"].items():
                 if key in regions:
                     raise VHError("Ambiguous atlas region: "+key)

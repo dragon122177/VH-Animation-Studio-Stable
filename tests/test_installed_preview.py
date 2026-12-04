@@ -87,3 +87,39 @@ def test_installed_gui_uses_native_fallback():
     calls=[n for n in ast.walk(node) if isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and n.func.attr=="run"]
     assert len(calls)==1
     assert any(k.arg=="allow_native" and isinstance(k.value,ast.Constant) and k.value.value is True for k in calls[0].keywords)
+
+
+def test_native_isolation_dispatches_before_local_decode():
+    from vh_engine.ops.video.installed_preview import decode_installed
+    atlas="P1.png\nsize:4,4\nbody\nbounds:0,0,4,4\n"
+    calls=[]
+    def isolated(pages,doc,clip):
+        calls.append((list(pages),clip))
+        return "isolated result"
+    def unsafe(_):
+        pytest.fail("Native fallback must not decode in the main preview worker")
+    assert decode_installed(atlas,{}, "animation",unsafe,allow_native=True,native_decode=isolated)=="isolated result"
+    assert calls==[(["P1.png"],"animation")]
+
+
+def test_native_crash_recovers_completed_pages(tmp_path,monkeypatch):
+    from vh_engine.spine import native_preview as N
+    from types import SimpleNamespace
+    def crash(cmd,**kwargs):
+        from pathlib import Path
+        root=Path(cmd[-1])
+        N._save(root/"page-0.png",Image.new("RGBA",(4,4),(1,2,3,255)))
+        N._save(root/"page-1.png",Image.new("RGBA",(4,4),(4,5,6,255)))
+        return SimpleNamespace(returncode=3221225477)
+    monkeypatch.setattr(N.subprocess,"run",crash)
+    pages={name:{} for name in ("P1.png","P1_2.png","P1_3.png")}
+    frames,times,size,motion,mode,note,names=N.isolated(pages,{},"animation",lambda _:b"test")
+    assert mode=="atlas" and not motion and len(frames)==2
+    assert names==["P1.png","P1_2.png"] and times==[0,1]
+    assert "0xc0000005" in note and "2/3 pages" in note
+
+
+def test_native_crash_without_checkpoint_is_clear(tmp_path):
+    from vh_engine.spine.native_preview import _result
+    with pytest.raises(VHError,match="No atlas pages could be safely decoded"):
+        _result(tmp_path,["P1.png"],3221225477)
