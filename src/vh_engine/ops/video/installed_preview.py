@@ -15,7 +15,7 @@ def parse_pages(text):
     pages = {}
     current = None
     region = None
-    for line in text.splitlines():
+    for line in text.lstrip("\ufeff").splitlines():
         line = line.strip()
         if not line:
             continue
@@ -120,6 +120,49 @@ def decode_frames(pages,names,load_page,limit=480):
     return result,dimensions
 
 
+def decode_installed(atlas_text,doc,clip,load_page,*,allow_native=False):
+    """Prefer exact VH reconstruction; use labeled native diagnostics when requested."""
+    mode="flipbook"
+    note=""
+    page_names=[]
+    try:
+        if doc is None:
+            raise VHError("No supported animation track.")
+        from vh_engine.imaging import region_reuse as R
+        pages=parse_pages(atlas_text)
+        if R.is_regional(doc):
+            frames,times,dimensions=R.decode(doc,clip,pages,load_page)
+            has_motion=bool(doc["animations"][clip].get("bones"))
+            note="Exact regional atlas samples reconstructed from installed textures. Unity camera and bone motion are not simulated."
+        else:
+            names,times,has_motion=frame_track(doc,clip)
+            frames,dimensions=decode_frames(pages,names,load_page)
+    except (VHError,ValueError,TypeError,KeyError,IndexError) as flip_error:
+        if not allow_native:
+            raise
+        from vh_engine.spine import catalog_preview
+        progress.step("Trying native Spine preview: "+str(flip_error))
+        parsed=catalog_preview.parse(atlas_text.lstrip("\ufeff"))
+        try:
+            if doc is None:
+                raise VHError("No supported animation track.")
+            regions,thumbs=catalog_preview.texture_regions(parsed,load_page)
+            frames,times=catalog_preview.animate(doc,clip,regions)
+            mode="spine"
+            note="Approximate Spine preview: bone transforms and common region/mesh attachments only. Constraints, deform, draw order, complex curves, tint and Unity effects may differ."
+        except (VHError,ValueError,KeyError,IndexError,TypeError,ArithmeticError) as exc:
+            mode="atlas"
+            note="Texture pages only — animation reconstruction unavailable: "+str(exc)
+            thumbs=catalog_preview.page_thumbs(parsed,load_page)
+            frames=[image for _,image in thumbs]
+            page_names=[name for name,_ in thumbs]
+            times=[float(i) for i in range(len(frames))]
+        dimensions=frames[0].size
+        has_motion=mode=="spine"
+
+    return frames,times,dimensions,has_motion,mode,note,page_names
+
+
 def sequence(ctx,card,quality="HighEnd_HD",allow_native=False):
     """Read live game bundles, never source recipes, journals or game writes."""
     import UnityPy
@@ -183,42 +226,7 @@ def sequence(ctx,card,quality="HighEnd_HD",allow_native=False):
             raise VHError("Missing or ambiguous installed texture: "+stem)
         # UnityPy's image accessor decodes the stored RGBA32/BC7 texture.
         return matches[0].image
-    mode="flipbook"
-    note=""
-    page_names=[]
-    try:
-        if doc is None:
-            raise VHError("No supported animation track.")
-        from vh_engine.imaging import region_reuse as R
-        pages=parse_pages(atlas_text)
-        if R.is_regional(doc):
-            frames,times,dimensions=R.decode(doc,clip,pages,load_page)
-            has_motion=bool(doc["animations"][clip].get("bones"))
-            note="Exact regional atlas samples reconstructed from installed textures. Unity camera and bone motion are not simulated."
-        else:
-            names,times,has_motion=frame_track(doc,clip)
-            frames,dimensions=decode_frames(pages,names,load_page)
-    except (VHError,ValueError,TypeError,KeyError,IndexError):
-        if not allow_native:
-            raise
-        from vh_engine.spine import catalog_preview
-        parsed=catalog_preview.parse(atlas_text)
-        try:
-            if doc is None:
-                raise VHError("No supported animation track.")
-            regions,thumbs=catalog_preview.texture_regions(parsed,load_page)
-            frames,times=catalog_preview.animate(doc,clip,regions)
-            mode="spine"
-            note="Approximate Spine preview: bone transforms and common region/mesh attachments only. Constraints, deform, draw order, complex curves, tint and Unity effects may differ."
-        except (VHError,ValueError,KeyError,IndexError,TypeError,ArithmeticError) as exc:
-            mode="atlas"
-            note="Texture pages only — animation reconstruction unavailable: "+str(exc)
-            thumbs=catalog_preview.page_thumbs(parsed,load_page)
-            frames=[image for _,image in thumbs]
-            page_names=[name for name,_ in thumbs]
-            times=[float(i) for i in range(len(frames))]
-        dimensions=frames[0].size
-        has_motion=mode=="spine"
+    frames,times,dimensions,has_motion,mode,note,page_names=decode_installed(atlas_text,doc,clip,load_page,allow_native=allow_native)
     if any(fingerprint(path)!=digest for path,digest in observed.items()):
         raise VHError("Installed resources changed during preview. Retry.")
     return {"frames":frames,"times":times,"dimensions":dimensions,"quality":quality,

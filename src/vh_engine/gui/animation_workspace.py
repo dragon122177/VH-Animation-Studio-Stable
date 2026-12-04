@@ -431,7 +431,7 @@ class AnimationWorkspace:
         def show(result):
             viewer=InstalledPreviewDialog(self,result,f"{name or 'Card'} ({card})")
             viewer.exec()
-        self.run(sequence,card,quality.currentData(),done=show)
+        self.run(sequence,card,quality.currentData(),allow_native=True,done=show)
 
     def _clear_preview_cache(self):
         work=getattr(self,"_last_preview_work",None)
