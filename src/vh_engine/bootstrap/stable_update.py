@@ -1,7 +1,10 @@
 """User-selected GitHub source channel; stage verified files for next startup."""
 import json
 import re
+import time
+import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from . import updater as U
 
@@ -37,8 +40,36 @@ def configure(root, value):
     return value
 
 
-def get_from(repo, name):
-    base = 'https://raw.githubusercontent.com/' + repository(repo).split('github.com/',1)[1] + '/main/'
+def revision(repo):
+    """Resolve protected main once per check; never use a floating raw URL."""
+    slug = repository(repo).split('github.com/',1)[1]
+    url = 'https://api.github.com/repos/' + slug + '/git/ref/heads/main?vh_check=' + str(time.time_ns())
+    req = urllib.request.Request(url, headers={
+        'User-Agent':'VH-Studio','Accept':'application/vnd.github+json',
+        'Cache-Control':'no-cache, no-store','Pragma':'no-cache'})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as response:
+            if response.geturl() != url:
+                raise ValueError('Unexpected GitHub API redirect')
+            data = response.read(65537)
+    except urllib.error.HTTPError as exc:
+        if exc.code in (403,429):
+            raise ValueError('GitHub API access limited; cannot verify the latest revision. Retry later.') from exc
+        raise
+    if len(data)>65536:
+        raise ValueError('GitHub reference response too large')
+    ref=json.loads(data)
+    obj=ref.get('object',{}) if isinstance(ref,dict) else {}
+    sha=obj.get('sha') if isinstance(obj,dict) else None
+    if not isinstance(sha,str) or not re.fullmatch(r'[0-9a-f]{40}',sha) or obj.get('type')!='commit' or ref.get('ref')!='refs/heads/main':
+        raise ValueError('Invalid main branch reference')
+    return sha
+
+
+def get_from(repo, name, commit):
+    if not isinstance(commit,str) or not re.fullmatch(r'[0-9a-f]{40}',commit):
+        raise ValueError('Invalid source revision')
+    base = 'https://raw.githubusercontent.com/' + repository(repo).split('github.com/',1)[1] + '/' + commit + '/'
     if not re.fullmatch(r'[A-Za-z0-9_./-]+',name) or '..' in name.split('/'):
         raise ValueError('Invalid remote path')
     req = urllib.request.Request(base + name, headers={'User-Agent':'VH-Studio','Cache-Control':'no-cache'})
@@ -91,10 +122,11 @@ def plan(root,m):
 
 def check(root, get=None):
     repo = configuration(root)
-    fetch = get or (lambda name: get_from(repo,name))
+    commit = revision(repo) if get is None else None
+    fetch = get if get is not None else (lambda name: get_from(repo,name,commit))
     m = validate(json.loads(fetch(MANIFEST)))
     rows = plan(root,m)
-    return {'repository':repo,'manifest':m,'count':len(rows)} if rows else None
+    return {'repository':repo,'manifest':m,'count':len(rows),'commit':commit} if rows else None
 
 
 def check_payload(root, name, data):
@@ -113,18 +145,34 @@ def stage(root, proposal, get=None):
         raise ValueError('Repository changed during update')
     if U.safe_path(root,PENDING).exists():
         raise ValueError('An update is already staged; restart VH.')
-    fetch = get or (lambda name: get_from(repo,name))
+    commit=proposal.get('commit')
+    if get is None and (not isinstance(commit,str) or not re.fullmatch(r'[0-9a-f]{40}',commit)):
+        raise ValueError('Missing verified revision; check for updates again.')
+    fetch = get if get is not None else (lambda name: get_from(repo,name,commit))
     m = validate(proposal['manifest'])
     rows = plan(root,m)
     total = 0
-    for row in rows:
-        data = fetch(row['path']).replace(b'\r\n',b'\n')
-        total += len(data)
-        if len(data)>U.MAX_FILE or total>MAX_TOTAL or U.digest(data)!=row['sha256']:
-            raise ValueError('Source integrity failure: '+row['path'])
-        check_payload(root,row['path'],data)
-        U.atomic(U.safe_path(root,'.vh_updates/cache/'+row['sha256']),data)
-    U.atomic(U.safe_path(root,PENDING),U._json({'repository':repo,'manifest':m}))
+
+    def download(row):
+        cache=U.safe_path(root,'.vh_updates/cache/'+row['sha256'])
+        if cache.is_file() and cache.stat().st_size<=U.MAX_FILE:
+            data=cache.read_bytes()
+            if U.digest(data)==row['sha256']:
+                return data
+        return fetch(row['path']).replace(b'\r\n',b'\n')
+
+    # Bound both concurrent requests and buffered downloads. No active code is
+    # touched; only a fully verified set becomes pending.
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for start in range(0,len(rows),4):
+            batch=rows[start:start+4]
+            for row,data in zip(batch,pool.map(download,batch)):
+                total += len(data)
+                if len(data)>U.MAX_FILE or total>MAX_TOTAL or U.digest(data)!=row['sha256']:
+                    raise ValueError('Source integrity failure: '+row['path'])
+                check_payload(root,row['path'],data)
+                U.atomic(U.safe_path(root,'.vh_updates/cache/'+row['sha256']),data)
+    U.atomic(U.safe_path(root,PENDING),U._json({'repository':repo,'manifest':m,'commit':commit}))
 
 
 def apply_pending(root):

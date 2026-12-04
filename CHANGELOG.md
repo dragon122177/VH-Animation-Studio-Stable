@@ -1,5 +1,9 @@
 # Version history
 
+## 1.3.17 — Faster stable update detection
+
+- Resolve main through the GitHub API on each manual check, then pin the manifest and every payload to the same immutable commit. Bounded four-way downloads reuse verified cached payloads. Existing hash checks, transaction, backups and automatic restart remain. CI enables pip caching without dropping either regression suite. GitHub availability and API limits still apply.
+
 ## 1.3.16 — Installed animation preview compatibility
 
 - Installed animation preview uses the same read-only native Spine fallback as Catalog when the exact VH flipbook reader cannot reconstruct an atlas. Exact and regional VH decoding still take precedence. Unsupported animation tracks show explicitly labeled texture pages when readable. UTF-8 BOM accepted. No installed game resources are modified.
