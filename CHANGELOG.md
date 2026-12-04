@@ -1,5 +1,10 @@
 # Version history
 
+## 1.3.14 — Automatic restart after verified updates
+
+- Approved updates are staged and VH closes normally, then relaunches with the same Python interpreter. The replacement launcher waits for the old process to release its update lock, preserving transactional verification and rollback. No dependency reinstall. Active jobs block restart; failed relaunch keeps the staged update for manual recovery.
+- Pending updates can be retried from Update from GitHub without downloading again. The new launcher reports a successful application in the activity log and status. Unsaved editor fields and temporary previews close only after approval. Initial upgrade from an older updater still needs a manual restart.
+
 ## 1.3.13 — On-demand integrity checks
 
 - Removed the recurring 60-second integrity scan and automatic scans after operations. Verify native replacement hashes when opening an installation (including startup) or explicitly selecting Verify now / Check assets. After an operation, the integrity panel prompts for a manual refresh. No changes to installed resources, source media, backups or history.

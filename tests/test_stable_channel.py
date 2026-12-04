@@ -56,3 +56,53 @@ def test_dependency_change_blocked(tmp_path):
     (tmp_path/'pyproject.toml').write_text('version = "1.0"\ndependencies = []\n')
     S.check_payload(tmp_path,'pyproject.toml',b'version = "2.0"\ndependencies = []\n')
     with pytest.raises(ValueError): S.check_payload(tmp_path,'pyproject.toml',b'version = "2.0"\ndependencies = ["new"]\n')
+
+
+def test_restart_uses_same_interpreter_and_managed_launcher(tmp_path, monkeypatch):
+    from vh_engine.bootstrap import restart as R
+    from unittest.mock import Mock
+    run = Mock()
+    monkeypatch.setattr(R.subprocess, 'Popen', run)
+    monkeypatch.setattr(R.sys, 'executable', 'test-python')
+    R.spawn_restart(tmp_path)
+    args, kwargs = run.call_args
+    assert args[0] == ['test-python', '-m', 'vh_engine.bootstrap.launch', '--restart']
+    assert kwargs['cwd'] == str(tmp_path.resolve())
+    assert kwargs['env']['PYTHONPATH'] == str(tmp_path.resolve()/'src')
+    assert kwargs['close_fds'] is True
+
+
+def test_restart_waits_for_old_lock_and_never_retries_body(tmp_path, monkeypatch):
+    from vh_engine.bootstrap import restart as R
+    from contextlib import contextmanager
+    events = []
+    @contextmanager
+    def fake_lock(root):
+        events.append('try')
+        if len(events) == 1:
+            raise RuntimeError('VH is already running. Close all VH windows.')
+        try:
+            yield
+        finally:
+            events.append('release')
+    monkeypatch.setattr(R, 'lock', fake_lock)
+    monkeypatch.setattr(R.time, 'sleep', lambda _: None)
+    with pytest.raises(RuntimeError, match='body failed'):
+        with R.launch_lock(tmp_path, wait=True):
+            events.append('body')
+            raise RuntimeError('body failed')
+    assert events == ['try', 'try', 'body', 'release']
+
+
+def test_restart_lock_normal_start_and_timeout_fail_closed(tmp_path, monkeypatch):
+    from vh_engine.bootstrap import restart as R
+    from contextlib import contextmanager
+    @contextmanager
+    def busy(root):
+        raise RuntimeError('VH is already running. Close all VH windows.')
+        yield
+    monkeypatch.setattr(R, 'lock', busy)
+    for options in ({}, {'wait': True, 'timeout': 0}):
+        with pytest.raises(RuntimeError, match='already running'):
+            with R.launch_lock(tmp_path, **options):
+                pytest.fail('Busy launcher must not start')

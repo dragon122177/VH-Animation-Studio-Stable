@@ -112,6 +112,7 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
         self.pool = QThreadPool.globalInstance()
         self.ctx, self._busy = None, 0
         self._jobs = set()  # Keep Qt jobs alive until their queued callbacks finish.
+        self._restart_requested = False
         self._task, self._job_title = None, ""
         self.bridge = LogBridge()
         self._name_epoch = RequestEpoch()
@@ -363,11 +364,21 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
 
     def _check_updates(self):
         from pathlib import Path
-        from vh_engine.bootstrap.stable_update import check, stage, configuration
+        from vh_engine.bootstrap.stable_update import check, stage, PENDING
+        from vh_engine.bootstrap.updater import safe_path
         if self._busy or self._jobs:
             QMessageBox.information(self, "VH Update", "Wait for active tasks to finish.")
             return
         root = Path(__file__).resolve().parents[3]
+        try:
+            pending = safe_path(root, PENDING).exists()
+        except Exception as exc:
+            QMessageBox.warning(self, "VH Update", str(exc))
+            return
+        if pending:
+            if self._confirm("A verified update is already staged. Restart VH now to apply it? Uncommitted editor fields and temporary previews will close."):
+                self._restart_after_update()
+            return
         self._busy += 1
         self._lock_ui(True)
         self.status.setText("Checking VH update channel…")
@@ -392,7 +403,7 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
                 self.status.setText("Update channel is current")
                 QMessageBox.information(self, "VH Update", "Your source matches the update channel.")
                 return
-            if not self._confirm(f"Source update from {manifest['repository']} — {manifest['count']} file(s). Download and apply on next launch? Your environment and library will be kept."):
+            if not self._confirm(f"Source update from {manifest['repository']} — {manifest['count']} file(s). Download, verify and restart VH automatically? Your environment and saved library will be kept. Uncommitted editor fields and temporary previews will close."):
                 self._settle()
                 self.status.setText("Update cancelled")
                 return
@@ -400,9 +411,19 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
             start_job(lambda: stage(root, manifest), staged)
         def staged(_result):
             self._settle()
-            self.status.setText("Update ready — restart VH")
-            QMessageBox.information(self, "VH Update", "Verified. Close VH and open VH.bat again to apply the update. No dependencies will be installed.")
+            self._restart_after_update()
         start_job(lambda: check(root), checked)
+
+    def _restart_after_update(self):
+        if self._busy or self._jobs:
+            self.status.setText("Update staged — finish active tasks, then click Update from GitHub")
+            QMessageBox.information(self, "VH Update", "Update is staged safely. Finish active tasks and click Update from GitHub again to restart.")
+            return
+        self.status.setText("Update verified — restarting VH…")
+        self._restart_requested = True
+        if not self.close():
+            self._restart_requested = False
+            self.status.setText("Update staged — restart pending")
 
     def _open_game(self, game_dir=None):
         self._name_epoch.advance()
@@ -1264,7 +1285,7 @@ def _crash(exc_type, exc, tb):
         sys.stderr.write(diagnostic)
 
 
-def main(argv=None, game_dir=None, storage_locked=False, storage_reclaimed=0):
+def main(argv=None, game_dir=None, storage_locked=False, storage_reclaimed=0, update_applied=0):
     sys.excepthook = _crash
     try:
         app = QApplication(sys.argv if argv is None else argv)
@@ -1279,10 +1300,22 @@ def main(argv=None, game_dir=None, storage_locked=False, storage_reclaimed=0):
         w._storage_locked=storage_locked
         if storage_reclaimed:
             log.info("Automatic storage maintenance reclaimed %.1f MiB",storage_reclaimed/1024**2)
+        if update_applied:
+            w.status.setText(f"VH {__version__} — update applied ({update_applied} files)")
+            log.info("Update applied successfully: VH %s (%s files)", __version__, update_applied)
         w.show()
         w.raise_()
         w.activateWindow()
-        return app.exec()
+        result = app.exec()
+        if w._restart_requested and result == 0:
+            from pathlib import Path
+            from vh_engine.bootstrap.restart import spawn_restart
+            try:
+                spawn_restart(Path(__file__).resolve().parents[3])
+            except Exception as exc:
+                QMessageBox.warning(None, "VH Update", f"Automatic restart failed. The staged update is preserved. Open VH.bat manually.\n{exc}")
+                return 1
+        return result
     except Exception:
         _crash(*sys.exc_info())
         return 1

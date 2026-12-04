@@ -115,7 +115,7 @@ ACTIONS={
 "Replace sound":"Replace the selected sound label using the chosen audio. Shared labels can affect other cards.",
 "Installation…":"Choose the Master Duel installation and its active local resource group.",
 "Check assets":"Refresh local resource integrity and registration information.",
-"Update from GitHub":"Check for a verified studio update and stage it. Restart VH to load the new version.",
+"Update from GitHub":"Check for a verified studio update, then restart VH automatically after approval. A pending update can be retried without downloading again.",
 "Repository…":"Choose the trusted GitHub update repository.",
 "Appearance…":"Change the local studio wallpaper and darkness; no game assets change.",
 "Storage & cache…":"Inspect disk usage and clean safe temporary files, not source media or backups.",

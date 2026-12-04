@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "src/vh_engine/__init__.py",
-      "sha256": "3a2f794c97134a683011da15e1d14083d0eadbb840556487e33d3d7dd1b6cb5a"
+      "sha256": "33ed552f394c52bb0a7288e82c6ec609110b75cefe00166de33f970ae89c75e6"
     },
     {
       "path": "src/vh_engine/__main__.py",
@@ -15,7 +15,11 @@
     },
     {
       "path": "src/vh_engine/bootstrap/launch.py",
-      "sha256": "4ecf0d5f8255c9fa0f675c6e546f36eaff129f8650eaedd202326d3d2a02a83e"
+      "sha256": "07b2b320fb89fad515c4c5001c6f335e7f85e08303ce37d6f45b4da583837da6"
+    },
+    {
+      "path": "src/vh_engine/bootstrap/restart.py",
+      "sha256": "78d40a1236e8e2859464f189b043209b01811169fbc04ea2f408124318627670"
     },
     {
       "path": "src/vh_engine/bootstrap/setup.py",
@@ -135,7 +139,7 @@
     },
     {
       "path": "src/vh_engine/gui/app.py",
-      "sha256": "be6cc8759272d38145e1951f6e189657b56ebcdcb5a94fda1dc27019bb11ea57"
+      "sha256": "d65e5f9a24120a25708d06e1c08032514d819f689f7c917a13db5aa3d6a67559"
     },
     {
       "path": "src/vh_engine/gui/appearance.py",
@@ -151,7 +155,7 @@
     },
     {
       "path": "src/vh_engine/gui/help_ui.py",
-      "sha256": "fab7e64adf89263789e7f7ce7d03ba8f4f953826eab456e3081c73617629bf09"
+      "sha256": "c8825d40e5c7ff4726a3a565c58768b5c4603638d4c21f6b724acfe540c41ada"
     },
     {
       "path": "src/vh_engine/gui/video_preview.py",
@@ -250,12 +254,12 @@
       "sha256": "a52271bb8d71a8a040508b9fcc05d4ecb6217106b643d7e96957ee83bf882a33"
     },
     {
-      "path": "src/vh_engine/installation/cardmap_import.py",
-      "sha256": "2169ba19614f6be25cb49419dc8838d704e1683e825187350da7dd82a5a1af72"
-    },
-    {
       "path": "src/vh_engine/installation/cardmap.py",
       "sha256": "49b8e629f3a8acb916785fbcc6e7dca58ada70315724e94c54294de46262cd73"
+    },
+    {
+      "path": "src/vh_engine/installation/cardmap_import.py",
+      "sha256": "2169ba19614f6be25cb49419dc8838d704e1683e825187350da7dd82a5a1af72"
     },
     {
       "path": "src/vh_engine/installation/diagnostics.py",
@@ -354,12 +358,12 @@
       "sha256": "fe13b9ede6655737f1d1eb957aea95439e702b3dcacc1784bbf1390e1ecf94e8"
     },
     {
-      "path": "src/vh_engine/ops/video/preview_cache.py",
-      "sha256": "3df241d194b8ee352a861b65cdf922773e4a5b689a58c92cd77698cf5bd47d4e"
-    },
-    {
       "path": "src/vh_engine/ops/video/preview.py",
       "sha256": "c98235fbf3fa89ec24840ba9647488c95f057311b7ba2352de892cf1cec2888b"
+    },
+    {
+      "path": "src/vh_engine/ops/video/preview_cache.py",
+      "sha256": "3df241d194b8ee352a861b65cdf922773e4a5b689a58c92cd77698cf5bd47d4e"
     },
     {
       "path": "src/vh_engine/ops/video/runfx_flip.py",

@@ -1,15 +1,17 @@
 """Apply approved updates before importing the workspace UI."""
 import sys
 from pathlib import Path
-from vh_engine.bootstrap.updater import lock, safe_path
+from vh_engine.bootstrap.updater import safe_path
+from vh_engine.bootstrap.restart import launch_lock
 from vh_engine.bootstrap.stable_update import apply_pending
 
 
-def main():
+def main(wait_for_restart=False):
     root=Path(__file__).resolve().parents[3]
-    with lock(root):
+    with launch_lock(root, wait=wait_for_restart):
+        applied = 0
         try:
-            apply_pending(root)
+            applied = apply_pending(root)
         except Exception as exc:
             # Never start on a failed rollback. Keep staged data for diagnosis.
             if safe_path(root,'.vh_updates/active.json').exists():
@@ -21,12 +23,15 @@ def main():
         from vh_engine.bootstrap.storage import maintain
         reclaimed=maintain(root,updates=True)
         from vh_engine.gui.app import main as gui
-        return gui(storage_locked=True,storage_reclaimed=reclaimed)
+        return gui(storage_locked=True,storage_reclaimed=reclaimed,update_applied=applied)
 
 
 if __name__=='__main__':
     try:
-        sys.exit(main())
+        restarting = sys.argv[1:] == ['--restart']
+        if restarting:
+            sys.argv.pop()
+        sys.exit(main(wait_for_restart=restarting))
     except Exception as exc:
         if sys.platform=='win32':
             import ctypes
