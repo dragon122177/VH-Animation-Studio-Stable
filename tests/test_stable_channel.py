@@ -122,3 +122,51 @@ def test_applied_update_relaunches_clean_interpreter(tmp_path, monkeypatch):
     monkeypatch.setattr(R.subprocess, 'Popen', run)
     R.spawn_restart(tmp_path, applied=3)
     assert run.call_args.args[0][-2:] == ['--restart', '--applied=3']
+
+
+def test_check_and_stage_use_one_immutable_revision(tmp_path,monkeypatch):
+    m,get=setup(tmp_path)
+    commits=iter(['a'*40,'b'*40])
+    monkeypatch.setattr(S,'revision',lambda repo:next(commits))
+    calls=[]
+    def fetch(repo,name,commit):
+        calls.append((name,commit))
+        return get(name)
+    monkeypatch.setattr(S,'get_from',fetch)
+    proposal=S.check(tmp_path)
+    assert proposal['commit']=='a'*40
+    S.stage(tmp_path,proposal)
+    assert calls==[(S.MANIFEST,'a'*40),(NAME,'a'*40)]
+    assert next(commits)=='b'*40
+    assert S.apply_pending(tmp_path)==1
+
+
+def test_revision_requests_fresh_main_reference(monkeypatch):
+    import io
+    from unittest.mock import Mock
+    calls=[]
+    def open_url(req,timeout):
+        calls.append(req.full_url)
+        assert req.get_header('Cache-control')=='no-cache, no-store'
+        r=io.BytesIO(json.dumps({'ref':'refs/heads/main','object':{'type':'commit','sha':'c'*40}}).encode())
+        r.geturl=lambda:req.full_url
+        return r
+    monkeypatch.setattr(S.urllib.request,'urlopen',open_url)
+    assert S.revision(S.DEFAULT_REPO)=='c'*40
+    assert '/git/ref/heads/main?vh_check=' in calls[0]
+    with pytest.raises(ValueError,match='Invalid source revision'):
+        S.get_from(S.DEFAULT_REPO,NAME,'main')
+
+
+def test_retry_reuses_only_verified_cache(tmp_path):
+    m,get=setup(tmp_path)
+    proposal=S.check(tmp_path,get)
+    cache=U.safe_path(tmp_path,'.vh_updates/cache/'+U.digest(NEW))
+    U.atomic(cache,b'corrupt')
+    with pytest.raises(ValueError,match='integrity'):
+        S.stage(tmp_path,proposal,lambda _:b'bad')
+    U.atomic(cache,NEW)
+    def unexpected(_):
+        pytest.fail('Verified cached payload should not be downloaded again')
+    S.stage(tmp_path,proposal,unexpected)
+    assert S.apply_pending(tmp_path)==1

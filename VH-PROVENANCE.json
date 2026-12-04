@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "src/vh_engine/__init__.py",
-      "sha256": "ab11c963be94579a2667f383f7648bea2599853202868a82d04c67776dcc6b77"
+      "sha256": "d66a7df912dbcfcc4823a2f505f1ccca656c6f13573987e4b3202dfdeb26973f"
     },
     {
       "path": "src/vh_engine/__main__.py",
@@ -27,7 +27,7 @@
     },
     {
       "path": "src/vh_engine/bootstrap/stable_update.py",
-      "sha256": "3693993ed723701ad568b7d9aa6672a2c76494aee028793276c48cac91763723"
+      "sha256": "1a3995aa1d3ebe76dae82cccfa9c27065512e7dbdeb66c6fcaeb147fc03989ba"
     },
     {
       "path": "src/vh_engine/bootstrap/storage.py",
