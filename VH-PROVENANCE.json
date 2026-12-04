@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "src/vh_engine/__init__.py",
-      "sha256": "d66a7df912dbcfcc4823a2f505f1ccca656c6f13573987e4b3202dfdeb26973f"
+      "sha256": "a77361993161ece9a92263910656a6d0794238b370ff7679da872a0d4b5c799a"
     },
     {
       "path": "src/vh_engine/__main__.py",
@@ -347,7 +347,7 @@
     },
     {
       "path": "src/vh_engine/ops/video/installed_preview.py",
-      "sha256": "d568745a25224f0ea4a918586f4d969466e0399121c47ed827a3520b5b62b19b"
+      "sha256": "4b890cda16d2cc2e2aff0322237cdd47d4d8d610b5db262d1a0d61e978d7dbf4"
     },
     {
       "path": "src/vh_engine/ops/video/keying.py",
@@ -391,7 +391,7 @@
     },
     {
       "path": "src/vh_engine/spine/catalog_preview.py",
-      "sha256": "b871349331c49a98f4959afcad3f99e50688515e42353ee858bbda3d5c69c2bb"
+      "sha256": "e1cf6b77fc45b238622d404a8151d783075192327c11063da322f9d0bfd742bb"
     },
     {
       "path": "src/vh_engine/spine/discovery.py",
@@ -404,6 +404,10 @@
     {
       "path": "src/vh_engine/spine/install.py",
       "sha256": "c515a92963a69c45b1efbc431e8efa5df44a70ad859bf25f794814708be52402"
+    },
+    {
+      "path": "src/vh_engine/spine/native_preview.py",
+      "sha256": "7b1d4a355bcc9dd6cbac3b3f28a98434bddde43eb4b8e450144dac798f9c1f66"
     },
     {
       "path": "src/vh_engine/spine/writer.py",

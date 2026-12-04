@@ -13,7 +13,7 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "44f88e5b84c9e154a0f5798f9aa71594e5e1d684ec7c63b682ae8b52d8e0868c",
+      "sha256": "f691dd90d52a8973196df1f183f2d9f188019c27393f3981209fa86ac107dbca",
       "previous": [
         "dd83b9547d351dd7af3e35755164eb1ff11a368305ee9d8c5fc0edae7da0922a",
         "3af174e5cadfa223696a0ff47eda65d14a7f0f568c1cdfd19697ea6b2ad538ac",
@@ -46,7 +46,8 @@
         "d6aab04545ae961e6be741062957ed865a1acda526e3c2ad7c28716fc59cc215",
         "ae1f7b5a09d6008a8ce4b2211c665c12645083c11e68878462dfafee3a6db0a5",
         "8898b4cb70e73094d73c7ba3b9104d138ee8842d8d25a573decbbf9cbc34e4a4",
-        "44f88e5b84c9e154a0f5798f9aa71594e5e1d684ec7c63b682ae8b52d8e0868c"
+        "44f88e5b84c9e154a0f5798f9aa71594e5e1d684ec7c63b682ae8b52d8e0868c",
+        "f691dd90d52a8973196df1f183f2d9f188019c27393f3981209fa86ac107dbca"
       ]
     },
     {
@@ -102,7 +103,7 @@
     },
     {
       "path": "VH-PROVENANCE.json",
-      "sha256": "69c76abd1f1f4057caffcdc60d7961b2d2dd8acc5979950ba6fcdd57315a5f94",
+      "sha256": "877d2a7e8722316787e36f4bf4b7b5a50bcdb4994bfe6ecaa814097b7328ab1d",
       "previous": [
         "0a5fb48b43efdbcc11562cc1dfcf57a7b45aefcf79390d15f4543468398ab601",
         "c30b5f7ae4727256aca892f1360dc4563183d5dc9b370d972a18a1f3a4f195ca",
@@ -135,12 +136,13 @@
         "1da0acad6ab103dd4f9fe589725d6dbfff3484201643a717fa1dd1c2722b518a",
         "9b03cd9935fb1ecc1a91181e7fafa85d8b0812d4227b4acc1c9b3d5504caae74",
         "f9aa483a6d2f6ea81062a34e4b8ac636211cc9d45297b63acbc1325a803bb422",
-        "69c76abd1f1f4057caffcdc60d7961b2d2dd8acc5979950ba6fcdd57315a5f94"
+        "69c76abd1f1f4057caffcdc60d7961b2d2dd8acc5979950ba6fcdd57315a5f94",
+        "877d2a7e8722316787e36f4bf4b7b5a50bcdb4994bfe6ecaa814097b7328ab1d"
       ]
     },
     {
       "path": "VH-STATUS.md",
-      "sha256": "e50877360d04cac2580266952dcbbb5b303e33784d8a54c892b852a00ed786cf",
+      "sha256": "776c0d892987200bd5e973e35aeebf2690cd6f733c477c826e2aced3cd03da09",
       "previous": [
         "027c9378e436f6444aaefdbc939f36c8e83ce6db5b8b4b1f2bf7cc31f16b449c",
         "e001273c4048b9caba68bbeb80686bfb98a1ce24d83f9765e23d40346815efc8",
@@ -172,12 +174,13 @@
         "b3da716e93a5ce961083b038fc7b4d4052d072054841c8f75e1b1017c183281b",
         "3e316c68320f802892600f1eb7b920b24f4d794b10bbf13814c4f9472a28fcfc",
         "2a036cd2301481227c645e9c0c19496c64df11468f550e02895bbd1b51bbc0a8",
-        "e50877360d04cac2580266952dcbbb5b303e33784d8a54c892b852a00ed786cf"
+        "e50877360d04cac2580266952dcbbb5b303e33784d8a54c892b852a00ed786cf",
+        "776c0d892987200bd5e973e35aeebf2690cd6f733c477c826e2aced3cd03da09"
       ]
     },
     {
       "path": "pyproject.toml",
-      "sha256": "9be37776ede101b4f2c3fffed0aa7a61e841374e889e599f55f81fa0cf246685",
+      "sha256": "ad298983b7097df5e5d97c36df031ff95ede840c04ee1c6a05a4dc1ff2d10b2b",
       "previous": [
         "6cec8488c2e9ecc8ade27c5dd56f4d709f36e908ddffb4966f00145da42bc010",
         "6825f4e089fafbdc991fa5ab13cbb4aefbb75b4898cc12a3512d1db42e20fefa",
@@ -207,12 +210,13 @@
         "d434b1bf722d7e0ca5baa3ecaf3feb9dbfd10a5d72f59b009c9e2a26143ce748",
         "812699358a23d0f9103c1590e3caa967734c2fd17c6a86feeca5320516ef69fd",
         "0379dacb228c37273c502f4745d81a6b62b98796f21896572a760e13a0e51d83",
-        "9be37776ede101b4f2c3fffed0aa7a61e841374e889e599f55f81fa0cf246685"
+        "9be37776ede101b4f2c3fffed0aa7a61e841374e889e599f55f81fa0cf246685",
+        "ad298983b7097df5e5d97c36df031ff95ede840c04ee1c6a05a4dc1ff2d10b2b"
       ]
     },
     {
       "path": "src/vh_engine/__init__.py",
-      "sha256": "d66a7df912dbcfcc4823a2f505f1ccca656c6f13573987e4b3202dfdeb26973f",
+      "sha256": "a77361993161ece9a92263910656a6d0794238b370ff7679da872a0d4b5c799a",
       "previous": [
         "33ed552f394c52bb0a7288e82c6ec609110b75cefe00166de33f970ae89c75e6",
         "3a2f794c97134a683011da15e1d14083d0eadbb840556487e33d3d7dd1b6cb5a",
@@ -242,7 +246,8 @@
         "bc8472f232890534c2300493e8a3178de04051b86b5fb38567bca37b0ff82cd2",
         "b76f615e37bb64882f6106f7f1a0874b74ccb972e2bef4f3b066966614297b60",
         "ab11c963be94579a2667f383f7648bea2599853202868a82d04c67776dcc6b77",
-        "d66a7df912dbcfcc4823a2f505f1ccca656c6f13573987e4b3202dfdeb26973f"
+        "d66a7df912dbcfcc4823a2f505f1ccca656c6f13573987e4b3202dfdeb26973f",
+        "a77361993161ece9a92263910656a6d0794238b370ff7679da872a0d4b5c799a"
       ]
     },
     {
@@ -962,14 +967,15 @@
     },
     {
       "path": "src/vh_engine/ops/video/installed_preview.py",
-      "sha256": "d568745a25224f0ea4a918586f4d969466e0399121c47ed827a3520b5b62b19b",
+      "sha256": "4b890cda16d2cc2e2aff0322237cdd47d4d8d610b5db262d1a0d61e978d7dbf4",
       "previous": [
         null,
         "974c7f7b8a720bd419570a63bd34ae52c2aa2a9d5232a8b3a9fbf55faa8615e0",
         "052f694fc0ec8534c952651fda10dbcd857443c2be8c097d73b741ba9812c441",
         "2b249a7253fe49d9b9249856c3992d33ab3a7ecd6e2821bc1c0e1433700202d3",
         "d2f1d4864c694cc052acd85d0508a62fc7cec5e027616af273c142c72866deb7",
-        "d568745a25224f0ea4a918586f4d969466e0399121c47ed827a3520b5b62b19b"
+        "d568745a25224f0ea4a918586f4d969466e0399121c47ed827a3520b5b62b19b",
+        "4b890cda16d2cc2e2aff0322237cdd47d4d8d610b5db262d1a0d61e978d7dbf4"
       ]
     },
     {
@@ -1054,11 +1060,12 @@
     },
     {
       "path": "src/vh_engine/spine/catalog_preview.py",
-      "sha256": "b871349331c49a98f4959afcad3f99e50688515e42353ee858bbda3d5c69c2bb",
+      "sha256": "e1cf6b77fc45b238622d404a8151d783075192327c11063da322f9d0bfd742bb",
       "previous": [
         null,
         "24aa2f95c24d1dacee75fc49f5c655d00b9b5fa61354b228d26901c36d9a64e6",
-        "b871349331c49a98f4959afcad3f99e50688515e42353ee858bbda3d5c69c2bb"
+        "b871349331c49a98f4959afcad3f99e50688515e42353ee858bbda3d5c69c2bb",
+        "e1cf6b77fc45b238622d404a8151d783075192327c11063da322f9d0bfd742bb"
       ]
     },
     {
@@ -1080,6 +1087,14 @@
       "sha256": "c515a92963a69c45b1efbc431e8efa5df44a70ad859bf25f794814708be52402",
       "previous": [
         "c515a92963a69c45b1efbc431e8efa5df44a70ad859bf25f794814708be52402"
+      ]
+    },
+    {
+      "path": "src/vh_engine/spine/native_preview.py",
+      "sha256": "7b1d4a355bcc9dd6cbac3b3f28a98434bddde43eb4b8e450144dac798f9c1f66",
+      "previous": [
+        null,
+        "7b1d4a355bcc9dd6cbac3b3f28a98434bddde43eb4b8e450144dac798f9c1f66"
       ]
     },
     {
@@ -1375,11 +1390,12 @@
     },
     {
       "path": "tests/test_installed_preview.py",
-      "sha256": "ed0e3bb4a99fd998e0555f457c3e44cd4528691a678ba0e50fac86f67b7f04f2",
+      "sha256": "b9a7e42bab7734a666ee1092d358ef9f4c3419273c8b79fb7c6f3d792e65315e",
       "previous": [
         null,
         "1c45dfefc417619708a5168eff2ad090b1d811f441b42f51ea32b50eed50eb04",
-        "ed0e3bb4a99fd998e0555f457c3e44cd4528691a678ba0e50fac86f67b7f04f2"
+        "ed0e3bb4a99fd998e0555f457c3e44cd4528691a678ba0e50fac86f67b7f04f2",
+        "b9a7e42bab7734a666ee1092d358ef9f4c3419273c8b79fb7c6f3d792e65315e"
       ]
     },
     {

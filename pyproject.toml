@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vh-animation-engine"
-version = "1.3.17"
+version = "1.3.18"
 description = "VH — animation and visual effect replacement tools"
 readme = "README.md"
 maintainers = [{ name = "VCVH" }]
