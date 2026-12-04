@@ -42,9 +42,9 @@ In Mods, use **Export Private VH Archive** and **Import Private VH Archive** for
 
 Private import (1.2.7) now reviews each card and existing variant. Compatible registered variants can be swapped after explicit approval; intact previous variants are exported automatically into `private-versions` in the history folder. Displaced live files and previous records are also saved under `import-recovery`. An unregistered matching animation is adopted; unknown unregistered files may be replaced with explicit consent, with separate recovery data. Archive originals are not assumed to match a newer game version. Missing files, incompatible registered layouts and invalid archives remain blocked. No change to public ZIPs.
 
-### Installed animation preview (1.2.8)
+### Installed animation preview (1.2.8, compatibility extended in 1.3.16)
 
-Select a card in Animations or Synchronization and click **Preview installed animation**, or double-click a card in Your animations. Choose HD or SD. Play, pause, scrub and inspect the live texture frames on checkerboard, dark or white backgrounds. No source media or rebuild needed. This is a read-only VH flipbook diagnostic, not a full Unity/Spine player; general rigged animations and game scene effects are not simulated. Display thumbnails are scaled to fit; original stored frame dimensions are shown.
+Select a card in Animations or Synchronization and click **Preview installed animation**, or double-click a card in Your animations. Choose HD or SD. Play, pause, scrub and inspect the live texture frames on checkerboard, dark or white backgrounds. No source media or rebuild needed. This is a read-only diagnostic, not a full Unity/Spine player. Exact VH flipbooks take precedence; native Spine layouts use approximate playback or explicitly labeled texture pages when reconstruction is unavailable. Game scene effects are not simulated. Display thumbnails are scaled to fit; original stored frame dimensions are shown.
 
 ### Enhancement performance (1.2.9)
 

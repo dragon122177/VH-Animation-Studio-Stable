@@ -1,5 +1,9 @@
 # Version history
 
+## 1.3.16 — Installed animation preview compatibility
+
+- Installed animation preview uses the same read-only native Spine fallback as Catalog when the exact VH flipbook reader cannot reconstruct an atlas. Exact and regional VH decoding still take precedence. Unsupported animation tracks show explicitly labeled texture pages when readable. UTF-8 BOM accepted. No installed game resources are modified.
+
 ## 1.3.15 — Unlink stale native animation records
 
 - Explicit Synchronization action verifies all owned resources, blocks active or shared records, and archives fully displaced records locally without deleting backups, saved media or changing game files. Archive precedes active journal removal; failure retains the record. Dry run remains non-mutating.

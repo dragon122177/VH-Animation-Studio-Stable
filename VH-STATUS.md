@@ -51,3 +51,5 @@ The maintainer confirmed that the local 1.2.1 Avramax (P14297) MP4 hotfix worked
 1.3.14: automatic verified-update relaunch, bounded lock handoff, staged-update retry and update success status. Regression cases added; Windows end-to-end restart validation pending.
 
 1.3.15: guarded stale native record archival; synthetic regression tests included, live game validation pending.
+
+1.3.16: installed animation preview native Spine/texture fallback; synthetic tests included, live game validation pending.
