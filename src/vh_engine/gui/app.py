@@ -1105,6 +1105,7 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
         v.addWidget(_row(_btn("Verify now", lambda: self._scan_sync(True), "Primary"),
                          _btn("Rebuild selected", self.on_rebuild),
                          _btn("Restore registrations", self.on_resync), 1))
+        v.addWidget(_btn("Unlink stale record…", self.on_unlink_stale))
         note = QLabel("Rebuild uses the saved source on current compatible resources. Mixed or missing bundles are blocked. "
                       "For an older installation, open Animations and Save source & settings with the original file.")
         note.setWordWrap(True)
@@ -1195,6 +1196,21 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
         if self._confirm("Rebuild from the saved video on the CURRENT resources? Verify they are original and not another modification. "
                          "Only complete overwrites can be rebuilt; old backups will not be restored."):
             self.run(rebuild, card)
+
+    def on_unlink_stale(self):
+        from vh_engine.ops.autosync import unlink_stale
+        row = self.sync_table.currentRow()
+        if row < 0:
+            QMessageBox.information(self, 'Unlink record', 'Select a native animation first.')
+            return
+        card = int(self.sync_table.item(row, 0).text())
+        if not self._confirm('Archive this stale record? VH will verify that no tracked mod resources remain. Game files, saved source and backups will not change. Use Rebuild selected instead if you intend to rebuild directly from this record.'):
+            return
+        def done(path):
+            if path:
+                self.sync_table.removeRow(row)
+                QMessageBox.information(self, 'Record archived', 'No game files changed. Record saved at:\n' + path)
+        self.run(unlink_stale, card, done=done)
 
     # ------------------------------------------------------------------ refresh / resync
     def on_resync(self):

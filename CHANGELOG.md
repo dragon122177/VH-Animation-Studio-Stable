@@ -1,5 +1,9 @@
 # Version history
 
+## 1.3.15 — Unlink stale native animation records
+
+- Explicit Synchronization action verifies all owned resources, blocks active or shared records, and archives fully displaced records locally without deleting backups, saved media or changing game files. Archive precedes active journal removal; failure retains the record. Dry run remains non-mutating.
+
 ## 1.3.14 — Automatic restart after verified updates
 
 - Approved updates are staged and VH closes normally, then relaunches with the same Python interpreter. The replacement launcher waits for the old process to release its update lock, preserving transactional verification and rollback. No dependency reinstall. Active jobs block restart; failed relaunch keeps the staged update for manual recovery.

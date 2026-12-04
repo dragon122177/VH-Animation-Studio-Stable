@@ -208,3 +208,63 @@ def rebuild(ctx, card):
     proxy = _ReplaceJournal(ctx.journal, rec)
     sub = Ctx(ctx.game, dry_run=ctx.dry_run, journal=proxy, check_running=ctx.check_running)
     return cutin_flip.apply(sub, card, src, replace_existing=True, **resolve_settings(ctx, recipe))
+
+
+def unlink_stale(ctx, card):
+    """Archive only fully displaced native records; never restore or delete game files."""
+    import re
+    from dataclasses import asdict
+    from vh_engine.studio.services import JsonList
+    from vh_engine.ops.tx import needed_files
+
+    def validate(records):
+        matches = [r for r in records if r.card == card and r.meta.get('native_video')]
+        if len(matches) != 1:
+            raise VHError('Select exactly one native replacement.')
+        rec = matches[0]
+        if rec.created or rec.catalog or rec.cutin_mrks or rec.runfx_added or rec.runfx_removed:
+            raise VHError('Registration or shared-resource edits require manual review.')
+        paths = set(rec.modified)
+        expected = rec.meta.get('sha', {})
+        if not paths or not isinstance(expected, dict) or set(expected) != paths:
+            raise VHError('Complete resource checksums required.')
+        if any(not isinstance(expected[p], str) or not re.fullmatch(r'[0-9a-f]{16}', expected[p]) for p in paths):
+            raise VHError('Invalid resource checksums.')
+        if any(paths & (needed_files(other) | set(other.meta.get('sha', {})))
+               for other in records if other.id != rec.id):
+            raise VHError('Another history record shares these resources.')
+        if ctx.game._active_root(fresh=True) != ctx.game.root:
+            raise VHError('Active resource group changed; Verify now and retry.')
+        for rel in paths:
+            p = ctx.game.abs(rel)
+            if not p.resolve().is_relative_to(ctx.game.root.resolve()) or p.is_symlink():
+                raise VHError('Unsafe resource path.')
+            if p.exists() and not p.is_file():
+                raise VHError('Unrecognized resource type.')
+            if _digest(p) == expected[rel]:
+                raise VHError('At least one installed mod resource still matches. Unlink blocked.')
+        return rec
+
+    ctx.guard()
+    if ctx.dry_run:
+        rec = validate(ctx.journal.load())
+        log.info('[dry-run] would archive native record %s for P%s', rec.id, card)
+        return None
+    # Match the writer lock used by transactions, then serialize journal persistence.
+    with JsonList(ctx.journal.folder / 'vh-operation').exclusive():
+        ctx.guard()
+        with ctx.journal._store.exclusive():
+            records = ctx.journal.load()
+            rec = validate(records)
+            archive = ctx.journal.folder / 'unlinked' / (rec.id + '.json')
+            payload = {'record': asdict(rec), 'reason': 'all tracked resources absent or different'}
+            if archive.exists():
+                if json.loads(archive.read_text('utf-8')) != payload:
+                    raise VHError('Archive conflict; active record retained.')
+            else:
+                atomic_write(archive, json.dumps(payload, indent=2).encode('utf-8'))
+            # If persistence fails, the active record and complete archive both remain.
+            validate(records)
+            ctx.journal._save(r for r in records if r.id != rec.id)
+            log.info('Unlinked P%s; record, source and backups retained: %s', card, archive)
+            return str(archive)
