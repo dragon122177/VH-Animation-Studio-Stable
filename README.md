@@ -14,7 +14,7 @@ Select the target installation if it is not detected. Close the game before writ
 
 Spine imports can use an individual source or a collection with `P<game ID>.zip`, `P<game ID>` folders or a `cards.json` mapping. `VH-Import-Card-Database.bat` accepts a locally obtained compatible catalog JSON with `misc=yes`; no database is bundled. The game catalog remains authoritative.
 
-**Effects** builds video-backed activation effects and supports sound replacement. **Catalog** reads available local target resources. **Sync** checks replacements after target updates. **History** records changes and supports restoration. Keep original backups and saved sources.
+**Effects** builds video-backed activation effects and supports sound replacement. **Catalog** reads available local target resources. **Sync** checks native replacements once when VH opens an installation and on demand with **Verify now** or **Check assets**. No periodic checks or automatic asset writes. **History** records changes and supports restoration. Keep original backups and saved sources.
 
 **Mods** exports verified compatible native replacements as a ZIP containing `0000/`, VCVH-branded installation instructions listing selected animations, with an optional custom message and optional compatibility manifest (off by default in the desktop export dialog). Recipients can extract the archive into a compatible target installation without running VH. Share only assets you are authorized to distribute.
 

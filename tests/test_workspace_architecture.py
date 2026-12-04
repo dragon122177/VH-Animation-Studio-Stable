@@ -82,3 +82,13 @@ def test_packages_have_no_loose_modules():
 def test_bootstrap_root_matches_installation():
     from vh_engine.bootstrap import setup
     assert setup.ROOT == Path(__file__).resolve().parents[1]
+
+
+def test_integrity_scan_is_startup_or_explicit_only():
+    import ast
+    methods = gui_methods()
+    assert '_auto_scan' not in methods
+    assert '_sync_timer' not in ast.unparse(methods['__init__'])
+    assert '_scan_sync' not in ast.unparse(methods['_after_change'])
+    assert '_scan_sync(True)' in ast.unparse(methods['_open_game'])
+    assert '_scan_sync(True)' in ast.unparse(methods['_tab_sync'])

@@ -1,5 +1,9 @@
 # Version history
 
+## 1.3.13 — On-demand integrity checks
+
+- Removed the recurring 60-second integrity scan and automatic scans after operations. Verify native replacement hashes when opening an installation (including startup) or explicitly selecting Verify now / Check assets. After an operation, the integrity panel prompts for a manual refresh. No changes to installed resources, source media, backups or history.
+
 ## 1.3.12 — Calibratable in-context framing preview
 
 - Animated Preview uses uncropped processed thumbnails and full-resolution alpha bounds, with native Spine zoom/translation evaluated from the exported keys. Estimated camera viewport, 5% safe area, clipping diagnostics across attachment hold intervals, continuous playback and fit-to-safe-area control. Adjustable camera world width, height and center, saved locally; default 4800 × 2700 is an estimate, not a measured the target application camera.

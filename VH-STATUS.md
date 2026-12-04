@@ -45,3 +45,5 @@ The maintainer confirmed that the local 1.2.1 Avramax (P14297) MP4 hotfix worked
 1.3.11: live widget/option help, F1, search result counts, clipboard diagnostics and updated regression fixtures. 1.3.10 CI: compile and recovery/cache/preview tests passed; full suite 10 failed, 547 passed, 1 skipped (Windows Python 3.11). New validation pending.
 
 1.3.12: estimated/calibratable game viewport, native key-driven framing, continuous preview, clipping diagnostics, safe fit, skeleton-only vertical offset and recipe persistence. Actual game camera and rendering not verified.
+
+1.3.13: startup and manual integrity checks only; recurring and post-operation scans removed. Windows/game validation pending.
