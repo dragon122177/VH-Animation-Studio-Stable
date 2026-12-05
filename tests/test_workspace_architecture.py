@@ -103,3 +103,30 @@ def test_update_restart_is_explicit_and_guarded():
     assert 'self._restart_after_update()' in update
     assert 'self._busy or self._jobs' in restart
     assert 'self.close()' in restart
+
+
+def test_editor_scrollbar_keeps_tall_content_reachable(monkeypatch):
+    monkeypatch.setenv('QT_QPA_PLATFORM', 'offscreen')
+    pytest.importorskip('PySide6')
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication, QLabel, QVBoxLayout
+    from vh_engine.gui.widgets import _scroll
+    app = QApplication.instance() or QApplication([])
+    layout = QVBoxLayout()
+    for i in range(20):
+        label = QLabel(str(i))
+        label.setMinimumHeight(48)
+        layout.addWidget(label)
+    area = _scroll(layout)
+    try:
+        area.resize(300, 220)
+        area.show()
+        app.processEvents()
+        assert area.verticalScrollBarPolicy() == Qt.ScrollBarAlwaysOn
+        bar = area.verticalScrollBar()
+        assert bar.maximum() > 0
+        bar.setValue(bar.maximum())
+        assert bar.value() == bar.maximum()
+    finally:
+        area.close()
+        app.processEvents()

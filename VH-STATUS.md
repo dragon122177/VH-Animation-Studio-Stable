@@ -65,3 +65,5 @@ The maintainer confirmed that the local 1.2.1 Avramax (P14297) MP4 hotfix worked
 1.3.21: manual polygon protection for native chroma and AI matte, with shared Preview/Build settings. Synthetic tests added; real Windows and model validation pending.
 
 1.3.22: rolling bounded downloads, verified cache reuse without repeated writes, and removal of duplicate CI tests. Windows/network timing pending.
+
+1.3.23: responsive preview panes, reachable fixed actions and more visible scrollbars. Offscreen regression included; Windows UI validation pending.

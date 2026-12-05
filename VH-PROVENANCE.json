@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "src/vh_engine/__init__.py",
-      "sha256": "77618baf28145f9ab5fe4453e53a609331467d7d80f6908c262d24374d1d8fbc"
+      "sha256": "07cf029dc561d95a07456dc39772f53b25b35fae01b228cf8b8977d08dc105d7"
     },
     {
       "path": "src/vh_engine/__main__.py",
@@ -159,15 +159,15 @@
     },
     {
       "path": "src/vh_engine/gui/preview_controls.py",
-      "sha256": "e2c012745c52486e09cb1aae2a858a1b6d96a8467f198ae7d57b36e3d482cf11"
+      "sha256": "52484725b98da0abd3382c27d615dc2c552abd06ebc198d9e7a738c05c83c794"
     },
     {
       "path": "src/vh_engine/gui/video_preview.py",
-      "sha256": "069f4fa90e132ff436b134be90375f193fb2dfe76dab109280a96e553826b269"
+      "sha256": "9add4f41912deeb3026712fcfe778e1d5dd36e331d624e2bb97f07f3c62f62d8"
     },
     {
       "path": "src/vh_engine/gui/widgets.py",
-      "sha256": "6f1d74c7957799bcc82c6ea5b4e360275a526db800e3fc5bfd87f54fe77dd3f4"
+      "sha256": "90a23da556ae0db51a80c536721a70ba8f046b75e5ae2da7bb8878314eda870e"
     },
     {
       "path": "src/vh_engine/gui/worker.py",
@@ -447,7 +447,7 @@
     },
     {
       "path": "src/vh_engine/studio/theme.py",
-      "sha256": "c70f15428882777ac032917e65d2ea9a3055f61f986f487685bdbdcbeceeac68"
+      "sha256": "b5a3c4f81dd98ee5e20b396413e1b543909244f7904dfb326687a03d7cd4f060"
     },
     {
       "path": "src/vh_engine/studio/views.py",

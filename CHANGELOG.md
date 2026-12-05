@@ -1,5 +1,9 @@
 # Version history
 
+## 1.3.23 — Responsive preview and scrollbars
+
+- Give Preview two independently scrollable, resizable panes with non-live splitter dragging, wrapped settings and fixed approval/build actions. Make scrollbars wider and higher contrast throughout Studio. Add an offscreen scroll regression; Windows UI validation pending. No engine or model changes.
+
 ## 1.3.22 — Faster verified updates
 
 - Rolling eight-request download window removes batch stalls; verified cache hits avoid redundant disk writes. Keep pinned revisions, hash and syntax checks, bounded downloads, transactional backups and post-write verification. CI runs the full regression suite once per supported Python version and cancels superseded PR runs. Real Windows/network timing not measured.

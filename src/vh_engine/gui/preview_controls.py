@@ -1,8 +1,8 @@
 """Independent preview settings. Only an approved render updates the workspace."""
 from copy import deepcopy
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Signal, Qt
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QFormLayout,QComboBox,QSpinBox,
-    QDoubleSpinBox,QCheckBox,QGroupBox,QLabel,QPushButton,QHBoxLayout,QScrollArea,QMessageBox)
+    QDoubleSpinBox,QCheckBox,QGroupBox,QLabel,QPushButton,QHBoxLayout,QScrollArea,QMessageBox,QFrame)
 
 FIELDS=(
     ("Processing",(("cv_mode","Background / crop"),("cv_sharp","Enhancement"),
@@ -62,8 +62,13 @@ class PreviewControls(QWidget):
         self.seeds=deepcopy(workspace.cv_key_seeds)
         self.protect_masks=deepcopy(getattr(workspace,'cv_protect_masks',[]))
         layout=QVBoxLayout(self)
+        layout.setContentsMargins(0,0,0,0)
         scroll=QScrollArea()
+        scroll.setAccessibleName('Preview processing and render settings')
         scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOn)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         body=QWidget()
         column=QVBoxLayout(body)
         self.groups={}
@@ -71,6 +76,8 @@ class PreviewControls(QWidget):
             group=QGroupBox(title)
             self.groups[title]=group
             form=QFormLayout(group)
+            form.setRowWrapPolicy(QFormLayout.WrapLongRows)
+            form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
             for name,label in fields:
                 c=clone(getattr(workspace,name))
                 self.fields[name]=c
@@ -86,6 +93,7 @@ class PreviewControls(QWidget):
                     row.addWidget(button)
                 form.addRow(row)
                 self.key_label=QLabel()
+                self.key_label.setWordWrap(True)
                 form.addRow(self.key_label)
                 reset=QPushButton("Reset chroma")
                 reset.clicked.connect(self.reset_chroma)
@@ -94,6 +102,7 @@ class PreviewControls(QWidget):
         self.mask_group=QGroupBox('Manual protection · both removal engines')
         mask_form=QFormLayout(self.mask_group)
         self.mask_label=QLabel()
+        self.mask_label.setWordWrap(True)
         mask_button=QPushButton('Protect mask area…')
         mask_button.clicked.connect(self.edit_masks)
         mask_form.addRow(mask_button)
