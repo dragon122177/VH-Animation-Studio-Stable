@@ -9,6 +9,7 @@ import numpy as np
 from PIL import Image
 from vh_engine.errors import VHError
 from vh_engine.progress import step
+from vh_engine.imaging.protection import validate_polygons
 
 MODELS = ("isnet-anime", "birefnet-general-lite", "birefnet-general")
 DEFAULTS = dict(model="isnet-anime", edge="off", temporal=False, keep_framing=False)
@@ -20,13 +21,15 @@ VIT_SHA = "bda9289db1bb6762d978b42d1c62ae3f34daf7497171a347a1d09657efd788cb"
 def validate(options=None):
     if options is None:
         return dict(DEFAULTS)
-    if not isinstance(options, dict) or set(options)-set(DEFAULTS):
+    if not isinstance(options, dict) or set(options)-set(DEFAULTS)-{'protect_masks'}:
         raise VHError("Unknown AI matte settings.")
     result = dict(DEFAULTS, **options)
     if result["model"] not in MODELS or result["edge"] not in ("off","light","strong"):
         raise VHError("Unknown AI matte model or edge refinement.")
     if any(type(result[k]) is not bool for k in ("temporal","keep_framing")):
         raise VHError("Invalid AI matte checkbox settings.")
+    if 'protect_masks' in result:
+        result['protect_masks']=validate_polygons(result['protect_masks'])
     return result
 
 

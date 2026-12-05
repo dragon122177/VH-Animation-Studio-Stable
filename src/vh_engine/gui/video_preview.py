@@ -8,7 +8,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QProcess, QProcessEnvironment, Signal, QTimer
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (QDialog,QLabel,QVBoxLayout,QHBoxLayout,QPushButton,QComboBox,QSlider,QProgressBar,QPlainTextEdit,QMessageBox)
-from PIL import Image
+from PIL import Image, ImageDraw
 from vh_engine.imaging.preview import composite
 
 
@@ -63,6 +63,85 @@ def pick_region(parent, source, action):
     layout.addWidget(cancel)
     dialog.exec()
     return result[0] if result else None
+
+
+def edit_protect_masks(parent, source, existing):
+    from copy import deepcopy
+    from vh_engine.imaging.protection import validate_polygons
+    from vh_engine.ops.video.frames import sample
+    raw=sample(source,1)
+    if not raw:
+        raise ValueError("No frames decoded")
+    image=Image.fromarray(raw[0]).convert("RGB")
+    image.thumbnail((850,600))
+    masks=deepcopy(existing)
+    points=[]
+    dialog=QDialog(parent)
+    dialog.setWindowTitle("VH · Protect mask area")
+    layout=QVBoxLayout(dialog)
+    info=QLabel("Click around a detail, then Add polygon. Green areas preserve original pixels during background removal. Fixed source coordinates apply to all frames; review moving artwork.")
+    info.setWordWrap(True)
+    layout.addWidget(info)
+    canvas=ClickImage()
+    canvas.setAlignment(Qt.AlignCenter)
+    layout.addWidget(canvas)
+    status=QLabel()
+    layout.addWidget(status)
+    row=QHBoxLayout()
+    add=QPushButton("Add polygon")
+    undo=QPushButton("Undo")
+    clear=QPushButton("Clear all")
+    save=QPushButton("Apply masks")
+    cancel=QPushButton("Cancel")
+    for button in (add,undo,clear,save,cancel):
+        row.addWidget(button)
+    layout.addLayout(row)
+    def coords(poly):
+        return [(round(x*(image.width-1)),round(y*(image.height-1))) for x,y in poly]
+    def redraw():
+        overlay=Image.new("RGBA",image.size)
+        draw=ImageDraw.Draw(overlay)
+        for poly in masks:
+            draw.polygon(coords(poly),fill=(0,200,100,80),outline=(0,255,130,255),width=2)
+        xy=coords(points)
+        if len(xy)>1:
+            draw.line(xy,fill=(255,210,40,255),width=2)
+        for x,y in xy:
+            draw.ellipse((x-3,y-3,x+3,y+3),fill=(255,210,40,255))
+        canvas.setPixmap(pixmap(Image.alpha_composite(image.convert("RGBA"),overlay)))
+        status.setText(f"{len(masks)} masks · {len(points)} draft points")
+        add.setEnabled(len(points)>=3 and len(masks)<32)
+        save.setEnabled(not points)
+    def picked(x,y):
+        if len(points)<128 and len(masks)<32:
+            points.append([x,y])
+            redraw()
+    def add_polygon():
+        try:
+            masks[:]=validate_polygons(masks+[points])
+        except Exception as exc:
+            QMessageBox.warning(dialog,"Invalid polygon",str(exc))
+            return
+        points.clear()
+        redraw()
+    def undo_last():
+        if points:
+            points.pop()
+        elif masks:
+            masks.pop()
+        redraw()
+    def clear_all():
+        points.clear()
+        masks.clear()
+        redraw()
+    canvas.picked.connect(picked)
+    add.clicked.connect(add_polygon)
+    undo.clicked.connect(undo_last)
+    clear.clicked.connect(clear_all)
+    save.clicked.connect(dialog.accept)
+    cancel.clicked.connect(dialog.reject)
+    redraw()
+    return masks if dialog.exec()==QDialog.Accepted else None
 
 
 class PreviewDialog(QDialog):
