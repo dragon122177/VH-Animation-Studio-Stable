@@ -117,6 +117,7 @@ class AnimationWorkspace:
         f.addRow("Mode", self.cv_mode)
         self.cv_key_color = [255,255,255]
         self.cv_key_seeds = []
+        self.cv_protect_masks = []
         self.cv_tolerance = QSpinBox()
         self.cv_tolerance.setRange(0,100)
         self.cv_tolerance.setValue(20)
@@ -192,6 +193,13 @@ class AnimationWorkspace:
         self.cv_mode.currentIndexChanged.connect(lambda _:self.cv_matte_group.setEnabled(self.cv_mode.currentData()=="matte"))
         self.cv_matte_group.setEnabled(self.cv_mode.currentData()=="matte")
         f.addRow(self.cv_matte_group)
+        self.cv_mask_group=QGroupBox('Manual protection · both removal engines')
+        mask_layout=QVBoxLayout(self.cv_mask_group)
+        self.cv_mask_status=QLabel('No fixed source masks')
+        mask_layout.addWidget(_row(_btn('Protect mask area…',self.on_protect_masks),self.cv_mask_status,1))
+        f.addRow(self.cv_mask_group)
+        self.cv_mode.currentIndexChanged.connect(lambda _:self.cv_mask_group.setEnabled(self.cv_mode.currentData() in ('white','matte')))
+        self.cv_mask_group.setEnabled(self.cv_mode.currentData() in ('white','matte'))
         self.cv_tolerance.setToolTip("Color distance threshold for chroma key. Higher values remove more matching colors and can erase artwork.")
         self.cv_edge.setToolTip("Search radius around the chroma mask boundary, in source pixels.")
         self.cv_enclosed.setToolTip("Also remove enclosed areas matching the selected background color; may remove similarly colored subject details.")
@@ -249,6 +257,7 @@ class AnimationWorkspace:
         g, f = _form_card("04  /  Render settings")
         self.cv_mode.currentIndexChanged.connect(lambda _: self.cv_key_group.setEnabled(self.cv_mode.currentData()=="white"))
         self.cv_src.edit.textChanged.connect(lambda _: self.on_reset_key())
+        self.cv_src.edit.textChanged.connect(lambda _: self._reset_protect_masks())
         f.addRow("Frame count", self.cv_frames)
         f.addRow("Frame resolution", self.cv_cell)
         f.addRow(self.cv_full_sd)
@@ -357,7 +366,8 @@ class AnimationWorkspace:
         if self.cv_mode.currentData()!="matte":
             return None
         return dict(model=self.cv_matte_model.currentData(),edge=self.cv_matte_edge.currentData(),
-                    temporal=self.cv_matte_temporal.isChecked(),keep_framing=self.cv_matte_framing.isChecked())
+                    temporal=self.cv_matte_temporal.isChecked(),keep_framing=self.cv_matte_framing.isChecked(),
+                    **({'protect_masks':self.cv_protect_masks} if self.cv_protect_masks else {}))
 
     def _key_options(self):
         if self.cv_mode.currentData() != "white":
@@ -366,10 +376,31 @@ class AnimationWorkspace:
                     enclosed=self.cv_enclosed.isChecked(), edge=self.cv_edge.value(),
                     seeds=[list(seed) for seed in self.cv_key_seeds],
                     despill=self.cv_despill.value(), feather=self.cv_feather.value(),
-                    shrink=self.cv_shrink.value())
+                    shrink=self.cv_shrink.value(),
+                    **({'protect_masks':self.cv_protect_masks} if self.cv_protect_masks else {}))
 
     def _key_status(self):
         self.cv_key_status.setText(f"RGB {tuple(self.cv_key_color)} · {len(self.cv_key_seeds)} selected regions")
+        self.cv_mask_status.setText(f"{len(self.cv_protect_masks)} fixed source masks")
+
+    def _reset_protect_masks(self):
+        self.cv_protect_masks=[]
+        self._key_status()
+
+    def on_protect_masks(self):
+        from .video_preview import edit_protect_masks
+        source=self.cv_src.text()
+        if not source:
+            QMessageBox.information(self,"Protect mask","Choose a source first.")
+            return
+        try:
+            masks=edit_protect_masks(self,source,self.cv_protect_masks)
+        except Exception as exc:
+            QMessageBox.warning(self,"Protection mask failed",str(exc))
+            return
+        if masks is not None:
+            self.cv_protect_masks=masks
+            self._key_status()
 
     def on_reset_key(self):
         self.cv_key_color = [255,255,255]

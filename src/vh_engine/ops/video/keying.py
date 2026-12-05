@@ -1,13 +1,14 @@
 """Configurable native color key with conservative enclosed-region tracking."""
 import numpy as np
 from vh_engine.errors import VHError
+from vh_engine.imaging.protection import validate_polygons, rasterize
 
 
 def settings(options=None):
     opts = dict(options or {})
     defaults = dict(color=[255,255,255], tolerance=20, enclosed=False, edge=1, seeds=[],
                     despill=0, feather=0, shrink=0)
-    if set(opts)-set(defaults):
+    if set(opts)-set(defaults)-{'protect_masks'}:
         raise VHError('Unknown background setting')
     defaults.update(opts)
     d=defaults
@@ -20,6 +21,8 @@ def settings(options=None):
     for seed in d['seeds']:
         if len(seed)!=3 or seed[0] not in ('remove','protect') or not all(0<=v<=1 for v in seed[1:]):
             raise VHError('Invalid region selection')
+    if 'protect_masks' in d:
+        d['protect_masks']=validate_polygons(d['protect_masks'])
     return d
 
 
@@ -84,7 +87,7 @@ class ColorKey:
         lookup=np.zeros(count,dtype=bool)
         lookup[1:]=d['enclosed']
         lookup[border]=True
-        protected=np.zeros(rgb.shape[:2],bool)
+        protected=rasterize(rgb.shape[:2],d['protect_masks']) if d.get('protect_masks') else np.zeros(rgb.shape[:2],bool)
         next_masks=[]
         h,w=labels.shape
         for i,(action,x,y) in enumerate(d['seeds']):

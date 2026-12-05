@@ -69,6 +69,8 @@ def segment_sequence(frames, remove, session, pad=1.04, progress=None, *, option
     masked_frames = []
     subject_bounds = None
     shape = np.asarray(frames[0]).shape[:2]
+    from vh_engine.imaging.protection import rasterize
+    protected=rasterize(shape,options['protect_masks']) if options.get('protect_masks') else None
     for i, frame in enumerate(frames):
         source = np.asarray(frame)
         if source.ndim != 3 or source.shape[:2] != shape or source.shape[2] not in (3, 4) or source.dtype != np.uint8:
@@ -94,6 +96,9 @@ def segment_sequence(frames, remove, session, pad=1.04, progress=None, *, option
                 inferred+=1
         except Exception as exc:
             raise SegmentationError(f'AI segmentation failed at frame {i + 1}: {exc}') from exc
+        if protected is not None:
+            alpha=alpha.copy()
+            alpha[protected]=source[...,3][protected] if source.shape[2]==4 else 255
         # Preserve the source RGB; the model supplies opacity only.
         rgba = np.empty((*shape, 4), np.uint8)
         rgba[..., :3] = source[..., :3]

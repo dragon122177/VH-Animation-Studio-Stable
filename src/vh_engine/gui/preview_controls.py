@@ -60,6 +60,7 @@ class PreviewControls(QWidget):
         self.fields={}
         self.color=deepcopy(workspace.cv_key_color)
         self.seeds=deepcopy(workspace.cv_key_seeds)
+        self.protect_masks=deepcopy(getattr(workspace,'cv_protect_masks',[]))
         layout=QVBoxLayout(self)
         scroll=QScrollArea()
         scroll.setWidgetResizable(True)
@@ -90,6 +91,14 @@ class PreviewControls(QWidget):
                 reset.clicked.connect(self.reset_chroma)
                 form.addRow(reset)
             column.addWidget(group)
+        self.mask_group=QGroupBox('Manual protection · both removal engines')
+        mask_form=QFormLayout(self.mask_group)
+        self.mask_label=QLabel()
+        mask_button=QPushButton('Protect mask area…')
+        mask_button.clicked.connect(self.edit_masks)
+        mask_form.addRow(mask_button)
+        mask_form.addRow(self.mask_label)
+        column.addWidget(self.mask_group)
         column.addStretch()
         scroll.setWidget(body)
         layout.addWidget(scroll)
@@ -98,7 +107,7 @@ class PreviewControls(QWidget):
 
     def snapshot(self):
         return dict(values={k:value(w) for k,w in self.fields.items()},
-                    color=deepcopy(self.color),seeds=deepcopy(self.seeds))
+                    color=deepcopy(self.color),seeds=deepcopy(self.seeds),protect_masks=deepcopy(self.protect_masks))
 
     def restore(self,state):
         for k,w in self.fields.items():
@@ -107,6 +116,7 @@ class PreviewControls(QWidget):
             w.blockSignals(blocked)
         self.color=deepcopy(state["color"])
         self.seeds=deepcopy(state["seeds"])
+        self.protect_masks=deepcopy(state.get("protect_masks",[]))
         self._changed()
 
     def _changed(self,*_):
@@ -114,6 +124,8 @@ class PreviewControls(QWidget):
         self.groups["Chroma cleanup"].setEnabled(mode=="white")
         self.groups["AI background removal"].setEnabled(mode=="matte")
         self.key_label.setText(f"RGB {tuple(self.color)} · {len(self.seeds)} selected regions")
+        self.mask_group.setEnabled(mode in ('white','matte'))
+        self.mask_label.setText(f'{len(self.protect_masks)} fixed source masks')
         self.changed.emit()
 
     def reset_chroma(self):
@@ -138,6 +150,17 @@ class PreviewControls(QWidget):
                 self.seeds.append(result)
             self._changed()
 
+    def edit_masks(self):
+        from .video_preview import edit_protect_masks
+        try:
+            masks=edit_protect_masks(self,self.source,self.protect_masks)
+        except Exception as exc:
+            QMessageBox.warning(self,"Protection mask failed",str(exc))
+            return
+        if masks is not None:
+            self.protect_masks=masks
+            self._changed()
+
     def recipe(self,base):
         args=deepcopy(base)
         f=self.fields
@@ -158,6 +181,8 @@ class PreviewControls(QWidget):
             args["matte_options"]=dict(model=f["cv_matte_model"].currentData(),
                 edge=f["cv_matte_edge"].currentData(),temporal=f["cv_matte_temporal"].isChecked(),
                 keep_framing=f["cv_matte_framing"].isChecked())
+        if self.protect_masks and mode in ('white','matte'):
+            args['key_options' if mode=='white' else 'matte_options']['protect_masks']=deepcopy(self.protect_masks)
         return args
 
     @staticmethod
@@ -166,6 +191,7 @@ class PreviewControls(QWidget):
             set_value(getattr(workspace,k),v)
         workspace.cv_key_color=deepcopy(state["color"])
         workspace.cv_key_seeds=deepcopy(state["seeds"])
+        workspace.cv_protect_masks=deepcopy(state.get("protect_masks",[]))
         workspace._key_status()
         workspace.cv_size.setValue(base_width)
         workspace.cv_scale.setValue(framing[0])
