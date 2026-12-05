@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "src/vh_engine/__init__.py",
-      "sha256": "af8740da2d17e050453c9bc4a05628c59fd83baf8e5cf078ebc691278baabd5b"
+      "sha256": "ffcd4fee7f7d0e004b2fa51d61583d9d9913f981ed0b08d5c544681ad07f7575"
     },
     {
       "path": "src/vh_engine/__main__.py",
@@ -135,7 +135,7 @@
     },
     {
       "path": "src/vh_engine/gui/animation_workspace.py",
-      "sha256": "9c746da55b807760d43acf602428ab67e7f842b3954614f2dbd7d77b03a8d09c"
+      "sha256": "2d7134fa7cc80c7cac960bae1204023d1d62190ce46b75f92d0cf3c7c615babf"
     },
     {
       "path": "src/vh_engine/gui/app.py",
@@ -159,11 +159,11 @@
     },
     {
       "path": "src/vh_engine/gui/preview_controls.py",
-      "sha256": "833fd16b6cfcf76d3ac81b63bfcecb85781b83c0482532634714311645193dc0"
+      "sha256": "e2c012745c52486e09cb1aae2a858a1b6d96a8467f198ae7d57b36e3d482cf11"
     },
     {
       "path": "src/vh_engine/gui/video_preview.py",
-      "sha256": "9b32fbf402176c3322d8f50ceaa8d00859f11ac880d14a6e6db85b7f35e30bb0"
+      "sha256": "069f4fa90e132ff436b134be90375f193fb2dfe76dab109280a96e553826b269"
     },
     {
       "path": "src/vh_engine/gui/widgets.py",
@@ -207,7 +207,7 @@
     },
     {
       "path": "src/vh_engine/imaging/ai.py",
-      "sha256": "ffee666d55ef14cbaab390c1127e29fc18ecc5f5c2ba66fce4d91a7adb40e61a"
+      "sha256": "831df195aef2bfe36e92d16fa6e8dec0f20af09e7b3ecde772e1f5bb4f31e3c5"
     },
     {
       "path": "src/vh_engine/imaging/enhancement.py",
@@ -223,7 +223,7 @@
     },
     {
       "path": "src/vh_engine/imaging/matting.py",
-      "sha256": "109dff7e7671d64bd13343a78f390c57f3b97d53e9e37ed3a2216a8d79aa20ca"
+      "sha256": "6fa6d676ffda26a3b134d08fd275ec7911d9b526476ae40b1f29a9880bad13a4"
     },
     {
       "path": "src/vh_engine/imaging/media.py",
@@ -240,6 +240,10 @@
     {
       "path": "src/vh_engine/imaging/preview.py",
       "sha256": "015518738699a2df822d3578f26cc24a01fdb981a2cd0e1db967ff63ec0fd0fd"
+    },
+    {
+      "path": "src/vh_engine/imaging/protection.py",
+      "sha256": "b2b4f18cd4702fb726cd776f19936df48705ad3da4a1e49f7ddbbf1106d7a775"
     },
     {
       "path": "src/vh_engine/imaging/raster.py",
@@ -355,7 +359,7 @@
     },
     {
       "path": "src/vh_engine/ops/video/keying.py",
-      "sha256": "de2bc03b7226262c6f263ce6caf3c45bc5c739ae9c67b501051bdec104023189"
+      "sha256": "dc006ab3a1dd54a18c0d2be878ec9e881471e55ca91c580dd1ccfd32118c09c7"
     },
     {
       "path": "src/vh_engine/ops/video/native.py",

@@ -1,5 +1,9 @@
 # Version history
 
+## 1.3.21 — Manual protection masks
+
+- Add Protect mask area to Preview and the source workspace. Draw multiple fixed source-space polygons that preserve selected pixels during chroma key and AI cut-out, including edge refinement. Masks remain independent of chroma seeds and enhancement selection. The same settings feed Preview and Build; no new dependencies. Masks do not track motion or lock subsequent enhancement. Real Windows/model validation pending.
+
 ## 1.3.20 — Interactive animated preview
 
 - Edit chroma key and AI matte settings, enhancement model/intensity, frame count/resolution, timing, native zoom and SD/HD packing options in Preview. Reprocess from source, reset edits, compare before/after, and approve settings or invoke the existing guarded builder. Pending or failed renders cannot be approved. Verified full-resolution cache reuse remains conditional on matching fingerprints. Motion/composition source settings remain in the main workspace. Live Windows UI/model validation pending.
