@@ -73,13 +73,16 @@ QTabWidget::pane { border: 0; }
 QTabBar::tab { background: #233043; padding: 10px 15px; }
 QTabBar::tab:selected { color: #a9d5ff; border-bottom: 2px solid #9fb5ff; }
 QScrollArea, QWidget#ScrollContent { background: #111722; border: 0; }
-QScrollBar:vertical { background: #131c28; width: 11px; margin: 0; }
-QScrollBar:horizontal { background: #131c28; height: 11px; margin: 0; }
-QScrollBar::handle { background: #465c75; border-radius: 4px; min-height: 26px; min-width: 26px; }
-QScrollBar::handle:hover { background: #65829e; }
+QScrollBar:vertical { background: #131c28; width: 15px; margin: 0; }
+QScrollBar:horizontal { background: #131c28; height: 15px; margin: 0; }
+QScrollBar::handle { background: #7691af; border-radius: 6px; min-height: 30px; min-width: 30px; }
+QScrollBar::handle:hover { background: #a6bfd9; }
+QScrollBar::handle:pressed { background: #9fb5ff; }
+QScrollBar::handle:disabled { background: #344357; }
 QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
 QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
-QSplitter::handle { background: #263648; width: 5px; height: 5px; }
+QSplitter::handle { background: #354b63; width: 8px; height: 8px; }
+QSplitter::handle:hover { background: #7691af; }
 QProgressBar { background: #0e1621; border: 1px solid #304154; border-radius: 5px; min-height: 13px; max-height: 17px; text-align: center; }
 QProgressBar::chunk { background: #8ed8cd; border-radius: 4px; }
 QPlainTextEdit#ActivityConsole { background: #0d141e; }

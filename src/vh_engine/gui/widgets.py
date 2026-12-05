@@ -34,6 +34,7 @@ def _scroll(layout):
     area.setWidget(inner)
     area.setWidgetResizable(True)
     area.setFrameShape(QFrame.NoFrame)
+    area.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOn)
     area.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
     return area
 
