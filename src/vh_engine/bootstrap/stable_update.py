@@ -4,7 +4,7 @@ import re
 import time
 import urllib.error
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 from pathlib import Path
 from . import updater as U
 
@@ -14,6 +14,7 @@ PENDING = '.vh_updates/stable-pending.json'
 MANIFEST = 'updates/studio.json'
 MAX_FILES = 600
 MAX_TOTAL = 32_000_000
+DOWNLOAD_WORKERS = 8
 DOCS = frozenset({'README.md','ARCHITECTURE.md','DEVELOPMENT.md','CHANGELOG.md','VH-STATUS.md','VH-CONTINUITY.md','VH-PROVENANCE.json','pyproject.toml'})
 
 
@@ -158,20 +159,43 @@ def stage(root, proposal, get=None):
         if cache.is_file() and cache.stat().st_size<=U.MAX_FILE:
             data=cache.read_bytes()
             if U.digest(data)==row['sha256']:
-                return data
-        return fetch(row['path']).replace(b'\r\n',b'\n')
+                return data, True
+        return fetch(row['path']).replace(b'\r\n',b'\n'), False
 
-    # Bound both concurrent requests and buffered downloads. No active code is
-    # touched; only a fully verified set becomes pending.
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        for start in range(0,len(rows),4):
-            batch=rows[start:start+4]
-            for row,data in zip(batch,pool.map(download,batch)):
-                total += len(data)
-                if len(data)>U.MAX_FILE or total>MAX_TOTAL or U.digest(data)!=row['sha256']:
-                    raise ValueError('Source integrity failure: '+row['path'])
-                check_payload(root,row['path'],data)
-                U.atomic(U.safe_path(root,'.vh_updates/cache/'+row['sha256']),data)
+    # Rolling bounded window: a slow request no longer stalls the next batch.
+    # At most DOWNLOAD_WORKERS payloads are buffered; only the coordinator writes.
+    # Verified cache hits do not require another durable write. The pending
+    # manifest is still published only after every payload passes validation.
+    remaining=iter(rows)
+    with ThreadPoolExecutor(max_workers=DOWNLOAD_WORKERS) as pool:
+        pending={}
+        def submit_one():
+            row=next(remaining,None)
+            if row is not None:
+                pending[pool.submit(download,row)]=row
+        for _ in range(DOWNLOAD_WORKERS):
+            submit_one()
+        try:
+            while pending:
+                done,_=wait(pending,return_when=FIRST_COMPLETED)
+                for future in done:
+                    row=pending.pop(future)
+                    data,cached=future.result()
+                    total+=len(data)
+                    if len(data)>U.MAX_FILE or total>MAX_TOTAL or U.digest(data)!=row['sha256']:
+                        raise ValueError('Source integrity failure: '+row['path'])
+                    check_payload(root,row['path'],data)
+                    if not cached:
+                        U.atomic(U.safe_path(root,'.vh_updates/cache/'+row['sha256']),data)
+                    del data
+                # Release completed future results before filling the next window.
+                del future, done
+                for _ in range(DOWNLOAD_WORKERS-len(pending)):
+                    submit_one()
+        except BaseException:
+            for future in pending:
+                future.cancel()
+            raise
     U.atomic(U.safe_path(root,PENDING),U._json({'repository':repo,'manifest':m,'commit':commit}))
 
 

@@ -170,3 +170,39 @@ def test_retry_reuses_only_verified_cache(tmp_path):
         pytest.fail('Verified cached payload should not be downloaded again')
     S.stage(tmp_path,proposal,unexpected)
     assert S.apply_pending(tmp_path)==1
+
+def test_verified_cache_is_not_rewritten(tmp_path,monkeypatch):
+    m,get=setup(tmp_path)
+    proposal=S.check(tmp_path,get)
+    cache=U.safe_path(tmp_path,'.vh_updates/cache/'+U.digest(NEW))
+    U.atomic(cache,NEW)
+    original=U.atomic
+    writes=[]
+    def recorded(path,data):
+        writes.append(path)
+        return original(path,data)
+    monkeypatch.setattr(U,'atomic',recorded)
+    S.stage(tmp_path,proposal,lambda _:pytest.fail('Unexpected download'))
+    assert cache not in writes
+    assert U.safe_path(tmp_path,S.PENDING) in writes
+    assert S.apply_pending(tmp_path)==1
+
+
+def test_rolling_downloads_do_not_wait_for_slow_first_file(tmp_path,monkeypatch):
+    import threading
+    monkeypatch.setattr(S,'DOWNLOAD_WORKERS',2)
+    names=[f'src/vh_engine/rolling_{i}.py' for i in range(3)]
+    data={name:f'x={i}\\n'.replace('\\n','\n').encode() for i,name in enumerate(names)}
+    manifest={'schema':1,'product':'VH Animation Studio','files':[
+        {'path':name,'sha256':U.digest(data[name]),'previous':[None]} for name in names]}
+    third_started=threading.Event()
+    def get(name):
+        if name==S.MANIFEST:
+            return json.dumps(manifest).encode()
+        if name==names[0]:
+            assert third_started.wait(10), 'A slow first download stalled the rolling window'
+        if name==names[2]:
+            third_started.set()
+        return data[name]
+    S.stage(tmp_path,S.check(tmp_path,get),get)
+    assert S.apply_pending(tmp_path)==3

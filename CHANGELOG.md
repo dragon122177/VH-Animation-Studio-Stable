@@ -1,5 +1,9 @@
 # Version history
 
+## 1.3.22 — Faster verified updates
+
+- Rolling eight-request download window removes batch stalls; verified cache hits avoid redundant disk writes. Keep pinned revisions, hash and syntax checks, bounded downloads, transactional backups and post-write verification. CI runs the full regression suite once per supported Python version and cancels superseded PR runs. Real Windows/network timing not measured.
+
 ## 1.3.21 — Manual protection masks
 
 - Add Protect mask area to Preview and the source workspace. Draw multiple fixed source-space polygons that preserve selected pixels during chroma key and AI cut-out, including edge refinement. Masks remain independent of chroma seeds and enhancement selection. The same settings feed Preview and Build; no new dependencies. Masks do not track motion or lock subsequent enhancement. Real Windows/model validation pending.
