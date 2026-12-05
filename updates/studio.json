@@ -13,7 +13,7 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "06ee52cee8f017a6758bd6d7c84b7e050e66d17f2e6f89f80363a391f3e6dba5",
+      "sha256": "2596bc801cbb6e55788447976b9395503739220ede178f2b494eae38b40aab5a",
       "previous": [
         "dd83b9547d351dd7af3e35755164eb1ff11a368305ee9d8c5fc0edae7da0922a",
         "3af174e5cadfa223696a0ff47eda65d14a7f0f568c1cdfd19697ea6b2ad538ac",
@@ -48,7 +48,8 @@
         "8898b4cb70e73094d73c7ba3b9104d138ee8842d8d25a573decbbf9cbc34e4a4",
         "44f88e5b84c9e154a0f5798f9aa71594e5e1d684ec7c63b682ae8b52d8e0868c",
         "f691dd90d52a8973196df1f183f2d9f188019c27393f3981209fa86ac107dbca",
-        "06ee52cee8f017a6758bd6d7c84b7e050e66d17f2e6f89f80363a391f3e6dba5"
+        "06ee52cee8f017a6758bd6d7c84b7e050e66d17f2e6f89f80363a391f3e6dba5",
+        "2596bc801cbb6e55788447976b9395503739220ede178f2b494eae38b40aab5a"
       ]
     },
     {
@@ -104,7 +105,7 @@
     },
     {
       "path": "VH-PROVENANCE.json",
-      "sha256": "53a1835f86d232ac8881d28bd8f6aecc02a47663f4d6577f1973a3b53e942e53",
+      "sha256": "cf4e619c85309782fb01d5cd203efa399fece92b7976cf3267a097a2e00eec72",
       "previous": [
         "0a5fb48b43efdbcc11562cc1dfcf57a7b45aefcf79390d15f4543468398ab601",
         "c30b5f7ae4727256aca892f1360dc4563183d5dc9b370d972a18a1f3a4f195ca",
@@ -139,12 +140,13 @@
         "f9aa483a6d2f6ea81062a34e4b8ac636211cc9d45297b63acbc1325a803bb422",
         "69c76abd1f1f4057caffcdc60d7961b2d2dd8acc5979950ba6fcdd57315a5f94",
         "877d2a7e8722316787e36f4bf4b7b5a50bcdb4994bfe6ecaa814097b7328ab1d",
-        "53a1835f86d232ac8881d28bd8f6aecc02a47663f4d6577f1973a3b53e942e53"
+        "53a1835f86d232ac8881d28bd8f6aecc02a47663f4d6577f1973a3b53e942e53",
+        "cf4e619c85309782fb01d5cd203efa399fece92b7976cf3267a097a2e00eec72"
       ]
     },
     {
       "path": "VH-STATUS.md",
-      "sha256": "ea443b3d35ca987f30ca1f36ce8670790a7f95230038c270f9148b0920518872",
+      "sha256": "a5a0c46691ce8333cfd94c91b728f87e080be671f6d11cd6c94a2dbda02c5194",
       "previous": [
         "027c9378e436f6444aaefdbc939f36c8e83ce6db5b8b4b1f2bf7cc31f16b449c",
         "e001273c4048b9caba68bbeb80686bfb98a1ce24d83f9765e23d40346815efc8",
@@ -178,12 +180,13 @@
         "2a036cd2301481227c645e9c0c19496c64df11468f550e02895bbd1b51bbc0a8",
         "e50877360d04cac2580266952dcbbb5b303e33784d8a54c892b852a00ed786cf",
         "776c0d892987200bd5e973e35aeebf2690cd6f733c477c826e2aced3cd03da09",
-        "ea443b3d35ca987f30ca1f36ce8670790a7f95230038c270f9148b0920518872"
+        "ea443b3d35ca987f30ca1f36ce8670790a7f95230038c270f9148b0920518872",
+        "a5a0c46691ce8333cfd94c91b728f87e080be671f6d11cd6c94a2dbda02c5194"
       ]
     },
     {
       "path": "pyproject.toml",
-      "sha256": "b48545f56f01903684d2d333ed222d0cd62f7bc73d74b1eadfa043d8b2ec71ff",
+      "sha256": "2d688af1391640f43419e9def8bf7bc2974f298503154da40581bda1a0add5cd",
       "previous": [
         "6cec8488c2e9ecc8ade27c5dd56f4d709f36e908ddffb4966f00145da42bc010",
         "6825f4e089fafbdc991fa5ab13cbb4aefbb75b4898cc12a3512d1db42e20fefa",
@@ -215,12 +218,13 @@
         "0379dacb228c37273c502f4745d81a6b62b98796f21896572a760e13a0e51d83",
         "9be37776ede101b4f2c3fffed0aa7a61e841374e889e599f55f81fa0cf246685",
         "ad298983b7097df5e5d97c36df031ff95ede840c04ee1c6a05a4dc1ff2d10b2b",
-        "b48545f56f01903684d2d333ed222d0cd62f7bc73d74b1eadfa043d8b2ec71ff"
+        "b48545f56f01903684d2d333ed222d0cd62f7bc73d74b1eadfa043d8b2ec71ff",
+        "2d688af1391640f43419e9def8bf7bc2974f298503154da40581bda1a0add5cd"
       ]
     },
     {
       "path": "src/vh_engine/__init__.py",
-      "sha256": "e0a09f4b5e8a289ad73c2a9dc8629b9a0f85b7edf9e65bfcba7d7993d3b51208",
+      "sha256": "af8740da2d17e050453c9bc4a05628c59fd83baf8e5cf078ebc691278baabd5b",
       "previous": [
         "33ed552f394c52bb0a7288e82c6ec609110b75cefe00166de33f970ae89c75e6",
         "3a2f794c97134a683011da15e1d14083d0eadbb840556487e33d3d7dd1b6cb5a",
@@ -252,7 +256,8 @@
         "ab11c963be94579a2667f383f7648bea2599853202868a82d04c67776dcc6b77",
         "d66a7df912dbcfcc4823a2f505f1ccca656c6f13573987e4b3202dfdeb26973f",
         "a77361993161ece9a92263910656a6d0794238b370ff7679da872a0d4b5c799a",
-        "e0a09f4b5e8a289ad73c2a9dc8629b9a0f85b7edf9e65bfcba7d7993d3b51208"
+        "e0a09f4b5e8a289ad73c2a9dc8629b9a0f85b7edf9e65bfcba7d7993d3b51208",
+        "af8740da2d17e050453c9bc4a05628c59fd83baf8e5cf078ebc691278baabd5b"
       ]
     },
     {
@@ -501,7 +506,7 @@
     },
     {
       "path": "src/vh_engine/gui/animation_workspace.py",
-      "sha256": "23e50b0bf8e3bafc3ebfcc1fd76c5144b4c7ee2d7663ec6c64f596c23dd34eeb",
+      "sha256": "9c746da55b807760d43acf602428ab67e7f842b3954614f2dbd7d77b03a8d09c",
       "previous": [
         "3ac900a754b45b60618c300ce4afd0ba518148bfc8c8d2745a504d82c73d9a17",
         "160600001deea4593926aff67f7973324c65403d6563dfb837d63d862ac82ed7",
@@ -518,7 +523,8 @@
         "e2695d419bb075e1371b94ed9ca1d1110c916850ffffae8eb282621126b24317",
         "629ae95898ec15e717ce185d72c6e7b2ce06d4492448843b8580ebeaa7eb110c",
         "989d01188a61fc4b395254afa71cfa60f6e909e820fe95a4f9dff0398e70c9f7",
-        "23e50b0bf8e3bafc3ebfcc1fd76c5144b4c7ee2d7663ec6c64f596c23dd34eeb"
+        "23e50b0bf8e3bafc3ebfcc1fd76c5144b4c7ee2d7663ec6c64f596c23dd34eeb",
+        "9c746da55b807760d43acf602428ab67e7f842b3954614f2dbd7d77b03a8d09c"
       ]
     },
     {
@@ -587,8 +593,16 @@
       ]
     },
     {
+      "path": "src/vh_engine/gui/preview_controls.py",
+      "sha256": "833fd16b6cfcf76d3ac81b63bfcecb85781b83c0482532634714311645193dc0",
+      "previous": [
+        null,
+        "833fd16b6cfcf76d3ac81b63bfcecb85781b83c0482532634714311645193dc0"
+      ]
+    },
+    {
       "path": "src/vh_engine/gui/video_preview.py",
-      "sha256": "3d6ad6ce0d2890a8da5f2b60b18aa0b0f06927bd3a30aab98abe8da044183db6",
+      "sha256": "9b32fbf402176c3322d8f50ceaa8d00859f11ac880d14a6e6db85b7f35e30bb0",
       "previous": [
         "6f576353c9a64385203e6adb14fb72f11b5b030e84cf56b6a8bcbadc5f94ef17",
         "90b8d45245641dfcdfafa702f0d546bd9c29466edbe43e26257a864fc3d87715",
@@ -598,7 +612,8 @@
         "c5baef84310d52ebd6a26f2b213f851956077c846325afbe2f0814ec60fafbe1",
         "1f3af47747e398e74bc44e4cd9714bbbb96b8516eaf2904a8cc9289607049d57",
         "48b72d2f3c8a565edc765848dfaafb4edb0bec3a70a48d97b88bf3afb3a75902",
-        "3d6ad6ce0d2890a8da5f2b60b18aa0b0f06927bd3a30aab98abe8da044183db6"
+        "3d6ad6ce0d2890a8da5f2b60b18aa0b0f06927bd3a30aab98abe8da044183db6",
+        "9b32fbf402176c3322d8f50ceaa8d00859f11ac880d14a6e6db85b7f35e30bb0"
       ]
     },
     {
@@ -1338,10 +1353,11 @@
     },
     {
       "path": "tests/test_game_framing.py",
-      "sha256": "cf994c18027c691a35d3a9449e63eb98e5f733bae0ea592563003f73f4a2ea35",
+      "sha256": "9f45bae714d8b008c795fc45ca8de794d36df2eb337bde0923f2d82a5b3c4c44",
       "previous": [
         null,
-        "cf994c18027c691a35d3a9449e63eb98e5f733bae0ea592563003f73f4a2ea35"
+        "cf994c18027c691a35d3a9449e63eb98e5f733bae0ea592563003f73f4a2ea35",
+        "9f45bae714d8b008c795fc45ca8de794d36df2eb337bde0923f2d82a5b3c4c44"
       ]
     },
     {

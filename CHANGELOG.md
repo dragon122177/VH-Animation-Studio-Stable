@@ -1,5 +1,9 @@
 # Version history
 
+## 1.3.20 — Interactive animated preview
+
+- Edit chroma key and AI matte settings, enhancement model/intensity, frame count/resolution, timing, native zoom and SD/HD packing options in Preview. Reprocess from source, reset edits, compare before/after, and approve settings or invoke the existing guarded builder. Pending or failed renders cannot be approved. Verified full-resolution cache reuse remains conditional on matching fingerprints. Motion/composition source settings remain in the main workspace. Live Windows UI/model validation pending.
+
 ## 1.3.19 — Independent atlas page recovery
 
 - Record the active native decode page or pose reconstruction phase. After a native crash, preserve completed thumbnails, skip the identified interrupted page and recover other missing pages in separate processes under a shared time budget. Report exactly which pages could not be recovered. No changes to exact VH flipbooks, game files or export quality. Actual P22959 atlas validation remains pending.

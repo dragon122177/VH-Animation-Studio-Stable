@@ -456,15 +456,18 @@ class AnimationWorkspace:
         self._clear_preview_cache()
         args["reuse_preview"]=self.cv_reuse_preview.isChecked()
         dialog=PreviewDialog(self,args,self.cv_dur.value(),base_width=self.cv_size.value(),initial_percent=self.cv_scale.value(),offset_y=self.cv_offset_y.value())
+        build=False
         try:
             dialog.exec()
-            if dialog.framing_result is not None:
-                percent,offset=dialog.framing_result
-                self.cv_scale.setValue(percent)
-                self.cv_offset_y.setValue(offset)
+            if dialog.settings_result is not None and dialog.framing_result is not None:
+                from vh_engine.gui.preview_controls import PreviewControls
+                PreviewControls.apply(self,dialog.settings_result,dialog.base_width,dialog.framing_result)
+                build=dialog.build_requested
         finally:
             dialog.timer.stop()
-            if dialog.frames is not None and not dialog.cancelled and (dialog.work_path/"rgba-cache.json").is_file():
+            unchanged=dialog.approved_state==dialog.edit_controls.initial
+            if ((dialog.settings_result is not None or unchanged) and dialog.frames is not None and not dialog.cancelled
+                    and self.cv_reuse_preview.isChecked() and (dialog.work_path/"rgba-cache.json").is_file()):
                 self._last_preview_work=dialog.work
             else:
                 try:
@@ -472,6 +475,8 @@ class AnimationWorkspace:
                 except OSError as exc:
                     log.warning("Preview cleanup deferred: %s",exc)
             dialog.deleteLater()
+        if build:
+            self.on_cut_video()
 
     def on_cut_remove(self):
         from vh_engine.ops.cutin import remove

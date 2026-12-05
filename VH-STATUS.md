@@ -59,3 +59,5 @@ The maintainer confirmed that the local 1.2.1 Avramax (P14297) MP4 hotfix worked
 1.3.18: isolated native Spine preview, checkpointed partial atlas results and clearer inactive registration diagnostic; actual failing atlas still needs validation.
 
 1.3.19: native atlas page isolation, phase diagnostics and bounded recovery after a child crash; synthetic regression cases added, live game validation pending.
+
+1.3.20: interactive preview settings, explicit reprocessing and guarded build dispatch; synthetic Qt regression tests added, real Windows workflow pending.

@@ -1,4 +1,4 @@
-"""Read-only, animated before/after preview and first-frame region picker."""
+"""Interactive source preview; builds dispatch through the existing guarded workspace."""
 import json
 import pickle
 import sys
@@ -75,12 +75,17 @@ class PreviewDialog(QDialog):
         self.initial_framing=(initial_percent,offset_y)
         self.pop=bool(args.get('pop',False))
         self.framing_result=None
+        self.settings_result=None
+        self.build_requested=False
+        self.approved_state=None
+        self.render_state=None
         self.playhead=0.
         self.play_origin=0.
         self.clipping=[]
         self.safe_clipping=[]
         self.times=[]
         args=dict(args,framing_raw=True)
+        self.base_args=args
         from vh_engine.bootstrap.storage import PreviewWork
         self.work = PreviewWork()
         self.work_path = Path(self.work.name)
@@ -106,7 +111,18 @@ class PreviewDialog(QDialog):
         self.clock.timeout.connect(self.update_clock)
         self.timer=QTimer(self)
         self.timer.timeout.connect(self.advance)
-        layout=QVBoxLayout(self)
+        outer=QHBoxLayout(self)
+        from PySide6.QtWidgets import QWidget,QScrollArea
+        area=QScrollArea()
+        area.setWidgetResizable(True)
+        preview_body=QWidget()
+        layout=QVBoxLayout(preview_body)
+        area.setWidget(preview_body)
+        outer.addWidget(area,3)
+        from .preview_controls import PreviewControls
+        self.edit_controls=PreviewControls(parent,args["source"])
+        outer.addWidget(self.edit_controls,2)
+        self.resize(1200,850)
         self.info=QLabel('Processing selected frames without installing anything…')
         self.info.setWordWrap(True)
         layout.addWidget(self.info)
@@ -215,7 +231,31 @@ class PreviewDialog(QDialog):
         self.close_button=QPushButton('Cancel Preview')
         self.close_button.setToolTip('Cancel processing or close the preview; no game files are modified.')
         self.close_button.clicked.connect(self.reject)
-        layout.addWidget(self.close_button)
+        actions=QHBoxLayout()
+        self.render_button=QPushButton("Reprocess preview")
+        self.render_button.setToolTip("Render from original source with current cleanup and enhancement, not from processed thumbnails.")
+        self.render_button.clicked.connect(self.reprocess)
+        self.reset_button=QPushButton("Reset preview edits")
+        self.reset_button.clicked.connect(self.reset_edits)
+        self.build_button=QPushButton("Build animation")
+        self.build_button.setToolTip("Approve latest successful preview and invoke the guarded animation builder.")
+        self.build_button.clicked.connect(self.request_build)
+        self.apply_button.setText("Apply settings")
+        self.apply_button.setToolTip("Approve rendered settings and return to the editor without building.")
+        for button in (self.render_button,self.reset_button,self.build_button,self.close_button):
+            actions.addWidget(button)
+        outer_actions=QVBoxLayout()
+        # Keep actions outside the scrolling content and always visible.
+        outer.removeWidget(area)
+        outer.removeWidget(self.edit_controls)
+        top=QHBoxLayout()
+        top.addWidget(area,3)
+        top.addWidget(self.edit_controls,2)
+        outer_actions.addLayout(top,1)
+        outer_actions.addLayout(actions)
+        outer.addLayout(outer_actions)
+        self.edit_controls.changed.connect(self.settings_changed)
+        self.render_state=self.edit_controls.snapshot()
         for w in (self.play,self.seek,self.bg):
             w.setEnabled(False)
         self.clock.start(500)
@@ -226,7 +266,83 @@ class PreviewDialog(QDialog):
         console = exe.with_name("python.exe")
         return str(console if sys.platform == "win32" and console.is_file() else exe)
 
+    def settings_changed(self):
+        dirty=self.approved_state!=self.edit_controls.snapshot()
+        ready=self.frames is not None and not dirty and self.process.state()==QProcess.NotRunning
+        self.build_button.setEnabled(ready)
+        self.apply_button.setEnabled(ready)
+        if dirty and self.frames is not None:
+            self.status.setText("Settings changed — reprocess before approving or building.")
+
+    def request_build(self):
+        self.approve(build=True)
+
+    def approve(self,build=False):
+        if (self.frames is None or self.process.state()!=QProcess.NotRunning
+                or self.approved_state!=self.edit_controls.snapshot()):
+            return
+        self.settings_result=self.approved_state
+        self.framing_result=(self.framing_size.value(),self.framing_y.value())
+        self.build_requested=build
+        self.timer.stop()
+        self.accept()
+
+    def reset_edits(self):
+        if self.process.state()!=QProcess.NotRunning:
+            return
+        self.edit_controls.restore(self.edit_controls.initial)
+        self.framing_size.setValue(self.initial_framing[0])
+        self.framing_y.setValue(self.initial_framing[1])
+        self.reprocess()
+
+    def reprocess(self):
+        if self.process.state()!=QProcess.NotRunning:
+            return
+        self.timer.stop()
+        self.play.setText("Play")
+        self.frames=None
+        self.approved_state=None
+        self.times=[]
+        self.playhead=0.
+        self.seek.setValue(0)
+        self.before.clear()
+        self.after.clear()
+        self.info.setText("Reprocessing original source with selected settings…")
+        for w in (self.play,self.seek,self.bg,self.framing_panel):
+            w.setEnabled(False)
+        self.cancelled=False
+        self.attempted.clear()
+        self.started=time.monotonic()
+        self.close_button.setText("Cancel Preview")
+        self.clock.start(500)
+        self.render_state=self.edit_controls.snapshot()
+        args=self.edit_controls.recipe(self.base_args)
+        self.duration=args["duration"]
+        self.pop=bool(args["pop"])
+        try:
+            from vh_engine.bootstrap.storage import PreviewWork
+            fresh=PreviewWork()
+            try:
+                path=Path(fresh.name)
+                (path/"args.json").write_text(json.dumps(args),encoding="utf-8")
+            except Exception:
+                fresh.cleanup()
+                raise
+            old=self.work
+            self.work,self.work_path=fresh,path
+            old.cleanup()
+        except Exception as exc:
+            self.error(str(exc))
+            self.finish_ui()
+            return
+        self.start_preview()
+
     def start_preview(self):
+        self.edit_controls.setEnabled(False)
+        self.render_button.setEnabled(False)
+        self.reset_button.setEnabled(False)
+        self.build_button.setEnabled(False)
+        self.apply_button.setEnabled(False)
         self.retry_button.setEnabled(False)
         self.stage = "preview"
         self.missing = None
@@ -239,12 +355,7 @@ class PreviewDialog(QDialog):
     def retry(self):
         if self.process.state()!=QProcess.NotRunning or self.frames is not None:
             return
-        self.cancelled=False
-        self.attempted.clear()
-        self.started=time.monotonic()
-        self.close_button.setText("Cancel Preview")
-        self.clock.start(500)
-        self.start_preview()
+        self.reprocess()
 
     def update_clock(self):
         self.elapsed.setText(f"Elapsed: {int(time.monotonic()-self.started)} s")
@@ -299,6 +410,10 @@ class PreviewDialog(QDialog):
         self.close_button.setText("Close")
         self.close_button.setEnabled(True)
         self.retry_button.setEnabled(self.frames is None and not self.cancelled)
+        self.edit_controls.setEnabled(True)
+        self.render_button.setEnabled(True)
+        self.reset_button.setEnabled(True)
+        self.settings_changed()
 
     def worker_finished(self, code, exit_status):
         self.read_output(final=True)
@@ -371,12 +486,19 @@ class PreviewDialog(QDialog):
             super().closeEvent(event)
 
     def error(self,message):
+        self.frames=None
+        self.approved_state=None
+        self.build_button.setEnabled(False)
+        self.apply_button.setEnabled(False)
         self.info.setText('Preview failed: '+message)
         self.status.setText("Preview not completed")
 
     def loaded(self,frames):
         from vh_engine.imaging.framing import time_at
+        if not isinstance(frames,(tuple,list)) or len(frames)!=3 or not frames[1] or len(frames[0])!=len(frames[1]) or len(frames[2])!=len(frames[1]):
+            raise ValueError("Incomplete preview result")
         self.frames=frames
+        self.approved_state=self.render_state
         self.times=[time_at(i,len(frames[1]),self.duration) for i in range(len(frames[1]))]
         self.seek.setRange(0,len(frames[1])-1)
         for w in (self.play,self.seek,self.bg,self.framing_panel):
@@ -429,10 +551,7 @@ class PreviewDialog(QDialog):
             self.framing_size.setValue(p)
 
     def apply_framing(self):
-        if self.frames is not None and self.process.state()==QProcess.NotRunning:
-            self.framing_result=(self.framing_size.value(),self.framing_y.value())
-            self.timer.stop()
-            self.accept()
+        self.approve()
 
     def jump_clip(self):
         if self.clipping:
