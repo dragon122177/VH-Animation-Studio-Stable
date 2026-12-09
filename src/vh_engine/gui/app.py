@@ -328,7 +328,26 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
         clean=QPushButton("Clean safe temporary files")
         close=QPushButton("Close")
         close.clicked.connect(dialog.reject)
-        layout.addWidget(_row(clean,close))
+        migrate_button = QPushButton("Copy offline migration command")
+        layout.addWidget(_row(clean,migrate_button,close))
+        def migration_help():
+            from pathlib import Path
+            from vh_engine.installation.settings import history_home, setting
+            if setting("VH_HOME"):
+                QMessageBox.warning(dialog, "Migration", "A custom VH_HOME is configured. Its migration requires manual review.")
+                return
+            if history_home().resolve() == (storage.ROOT / "data").resolve():
+                QMessageBox.information(dialog, "Migration", "Your personal data is already local.")
+                return
+            python = Path(sys.executable)
+            if python.name.lower() == "pythonw.exe":
+                python = python.with_name("python.exe")
+            def quote(value):
+                return "'" + str(value).replace("'", "''") + "'"
+            command = "Set-Location -LiteralPath " + quote(storage.ROOT) + "; $env:PYTHONPATH = " + quote(storage.ROOT / "src") + "; & " + quote(python) + " -m vh_engine.bootstrap.data_migration"
+            QApplication.clipboard().setText(command)
+            QMessageBox.information(dialog, "Offline migration", "Command copied. Close all VH instances and CLI jobs, then paste it into PowerShell. The old data is retained and local mode is enabled only after verification. Restart VH afterwards.")
+        migrate_button.clicked.connect(migration_help)
         def refresh():
             lines=[]
             for name,size,path in storage.report():
