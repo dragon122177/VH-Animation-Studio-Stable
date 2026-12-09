@@ -12,3 +12,5 @@ This development branch is not a stable channel release. The stable version and 
 - Planned: local staging of all VH-owned temporary operations; cross-archive collections, deduplication and explicit safe library deletion. No automatic deletion of personal assets. External game resources, user-selected source files, OS caches and explicit exports are separate.
 - Existing private archives are not encrypted. Do not publish them or personal data. No new dependency.
 - Validate full Windows workflow and regression suite before publishing source with a regenerated update manifest.
+
+- CI shutdown diagnostics: pytest previously reported all tests passed but one Windows process returned exit 1 without an exception. Use a session-scoped QApplication and explicit widget teardown rather than recreating Qt across tests. Enable faulthandler, unbuffered output, exact exit code and JUnit upload. Root cause is not yet confirmed; failing process exit codes remain failures.

@@ -13,3 +13,26 @@ except ImportError:
     sys.modules['UnityPy'] = UnityPy
     sys.modules['UnityPy.enums'] = enums
 
+
+
+import pytest
+
+
+@pytest.fixture(scope="session")
+def qt_app():
+    """One QApplication for all GUI tests; drain deferred deletes before exit."""
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    from PySide6.QtCore import QCoreApplication, QEvent, QThreadPool
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    app.setQuitOnLastWindowClosed(False)
+    yield app
+    # Close test windows while the application and Qt wrappers are still alive.
+    for widget in app.topLevelWidgets():
+        widget.close()
+    QThreadPool.globalInstance().waitForDone()
+    QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+    app.processEvents()
+    QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)

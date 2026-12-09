@@ -46,14 +46,14 @@ def test_snapshot_dry_run_retains_read_digest(tmp_path):
     ctx.write.assert_called_once_with(target, b'new')
 
 
-def test_qt_workspace_startup_without_game(monkeypatch):
+def test_qt_workspace_startup_without_game(monkeypatch, qt_app):
     monkeypatch.setenv('QT_QPA_PLATFORM', 'offscreen')
     pytest.importorskip('PySide6')
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtCore import QCoreApplication, QEvent
     from vh_engine.gui.app import Main
     from vh_engine.gui.animation_workspace import AnimationWorkspace
     from vh_engine.gui.effects_workspace import EffectsWorkspace
-    app = QApplication.instance() or QApplication([])
+    app = qt_app
     monkeypatch.setattr(Main, '_open_game', lambda self, path: None)
     window = Main()
     try:
@@ -66,6 +66,8 @@ def test_qt_workspace_startup_without_game(monkeypatch):
         assert window.fv_lossless.isChecked()
     finally:
         window.close()
+        window.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
         app.processEvents()
 
 
@@ -105,13 +107,13 @@ def test_update_restart_is_explicit_and_guarded():
     assert 'self.close()' in restart
 
 
-def test_editor_scrollbar_keeps_tall_content_reachable(monkeypatch):
+def test_editor_scrollbar_keeps_tall_content_reachable(monkeypatch, qt_app):
     monkeypatch.setenv('QT_QPA_PLATFORM', 'offscreen')
     pytest.importorskip('PySide6')
-    from PySide6.QtCore import Qt
-    from PySide6.QtWidgets import QApplication, QLabel, QVBoxLayout
+    from PySide6.QtCore import Qt, QCoreApplication, QEvent
+    from PySide6.QtWidgets import QLabel, QVBoxLayout
     from vh_engine.gui.widgets import _scroll
-    app = QApplication.instance() or QApplication([])
+    app = qt_app
     layout = QVBoxLayout()
     for i in range(20):
         label = QLabel(str(i))
@@ -129,4 +131,6 @@ def test_editor_scrollbar_keeps_tall_content_reachable(monkeypatch):
         assert bar.value() == bar.maximum()
     finally:
         area.close()
+        area.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
         app.processEvents()

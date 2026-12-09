@@ -5,9 +5,12 @@ QtWidgets=pytest.importorskip("PySide6.QtWidgets")
 from vh_engine.gui.help_ui import FIELDS,ACTIONS,tip,combo_help,attach_workspace_help,studio_stylesheet
 
 
-@pytest.fixture(scope="module")
-def app():
-    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+@pytest.fixture
+def app(qt_app):
+    yield qt_app
+    from PySide6.QtCore import QCoreApplication, QEvent
+    QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+    qt_app.processEvents()
 
 
 def test_contextual_help_and_label(app):
