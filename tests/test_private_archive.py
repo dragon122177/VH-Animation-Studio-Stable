@@ -22,7 +22,8 @@ def state(tmp_path,monkeypatch):
     root.mkdir()
     folder=tmp_path/"history"
     j=Journal(folder)
-    ctx=Ctx(SimpleNamespace(root=root,group="test",abs=lambda rel:root/rel),journal=j,check_running=False)
+    ctx=Ctx(SimpleNamespace(root=root,group="test",abs=lambda rel:root/rel,
+                               rel=lambda path:Path(path).resolve().relative_to(root).as_posix()),journal=j,check_running=False)
     monkeypatch.setattr(E,"_registered",lambda ctx:{14297})
     card=14297
     logical=f"Duel/Timeline/Duel/MonsterCutIn/tcg/P{card}/P{card}Timeline"
@@ -403,3 +404,43 @@ def test_quick_switch_blocks_unknown_mod_and_respects_dry_run(state):
         L.activate_saved(ctx, a)
     assert path.read_bytes() == b"unknown external mod"
     assert ctx.journal.load() == []
+
+
+def test_manual_category_on_save_and_exact_card_groups(state):
+    from vh_engine.ops import mod_library as L
+    ctx, r, path, src, out = state
+    a = L.save(ctx, [r.id], "My first title", category="SFW", collection="Personal")
+    b = L.save(ctx, [r.id], "NSFW words in title only")
+    c = L.save(ctx, [r.id], "My other title", category="SFW")
+    assert not L._sidecar(a).exists()
+    rows = L.entries(ctx.journal)
+    by_path = {row["path"]:row for row in rows}
+    assert by_path[a]["category"] == "SFW"
+    assert by_path[a]["collection"] == "Personal"
+    assert by_path[b]["category"] == "Unclassified"
+    assert by_path[c]["category"] == "SFW"
+    before = a.read_bytes()
+    L.edit(ctx, a, "Renamed completely", "Alternative")
+    groups = L.card_groups(L.entries(ctx.journal))
+    assert len(groups) == 1 and groups[0]["id"] == r.card
+    assert {row["title"] for row in groups[0]["editions"]} == {"Renamed completely", "NSFW words in title only", "My other title"}
+    assert {row["category"] for row in groups[0]["editions"]} == {"Alternative", "SFW", "Unclassified"}
+    assert next(row for row in groups[0]["editions"] if row["path"] == a)["collection"] == "Personal"
+    assert a.read_bytes() == before
+    with pytest.raises(VHError, match="metadata"):
+        L.save(ctx, [r.id], "Invalid category", category="Guessed")
+    assert not (L.destination(ctx.journal)/"Invalid category.vhmod.zip").exists()
+
+
+def test_card_groups_do_not_match_titles_or_invent_editions():
+    from vh_engine.ops import mod_library as L
+    rows = [
+        {"valid":True,"title":"Same title","category":"NSFW","cards":[{"id":1,"label":"Name"}]},
+        {"valid":True,"title":"Same title","category":"SFW","cards":[{"id":2,"label":"Name"}]},
+        {"valid":True,"title":"Different title","category":"SFW","cards":[{"id":1,"label":"Renamed"}]},
+        {"valid":False,"title":"Unreadable"},
+    ]
+    groups = L.card_groups(rows)
+    assert [group["id"] for group in groups] == [1,2]
+    assert groups[0]["editions"] == [rows[0],rows[2]]
+    assert groups[1]["editions"] == [rows[1]]

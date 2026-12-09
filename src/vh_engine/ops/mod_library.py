@@ -44,7 +44,7 @@ def entries(journal, include_legacy=False):
                     if not isinstance(labels, dict):
                         raise ValueError("Invalid archive labels")
                     title = str(doc.get("name") or path.name)
-                    meta = _metadata(path)
+                    meta = _edition_metadata(path, doc)
                     title = meta.get("title", title)
                     category = meta.get("category", "Unclassified")
                     collection = meta.get("collection", "")
@@ -72,14 +72,16 @@ def entries(journal, include_legacy=False):
     return result
 
 
-def save(ctx, record_ids, name, labels=None):
+def save(ctx, record_ids, name, labels=None, category="Unclassified", collection=""):
     """Use the established private archive writer and worker's dry-run context."""
     ctx.guard()
+    name = E._name(name)
+    meta = _validate_metadata({"title": name, "category": category, "collection": collection.strip()})
     folder = destination(ctx.journal, create=not ctx.dry_run)
     # The archive writer needs an existing directory even for a dry run.
     if ctx.dry_run and not folder.is_dir():
         folder = ctx.journal.folder
-    return P.export_private(ctx, record_ids, folder, name, labels=labels)
+    return P.export_private(ctx, record_ids, folder, name, labels=labels, library_metadata=meta)
 
 
 CATEGORIES = ("Unclassified", "SFW", "NSFW", "Alternative", "Experimental")
@@ -104,14 +106,36 @@ def _metadata(path):
         return {}
     if not plain(meta, "file") or meta.stat().st_size > 8192:
         raise VHError("Unsafe variant metadata.")
-    data = json.loads(meta.read_text(encoding="utf-8"))
+    return _validate_metadata(json.loads(meta.read_text(encoding="utf-8")))
+
+
+def _validate_metadata(data):
     if (not isinstance(data, dict) or data.get("category") not in CATEGORIES or
             not isinstance(data.get("title"), str) or E._name(data["title"]) != data["title"]):
         raise VHError("Invalid variant metadata.")
     collection = data.get("collection", "")
     if not isinstance(collection, str) or (collection and E._name(collection) != collection):
         raise VHError("Invalid collection name.")
-    return data
+    return {"title": data["title"], "category": data["category"], "collection": collection}
+
+
+def _edition_metadata(path, doc):
+    """Manual rename overrides initial save metadata; never infer from media or title."""
+    initial = doc.get("library_metadata")
+    initial = _validate_metadata(initial) if initial is not None else {}
+    return _metadata(path) or initial
+
+
+def card_groups(rows):
+    """Associate real saved editions exclusively by exact numeric card ID."""
+    groups = {}
+    for row in rows:
+        if not row["valid"]:
+            continue
+        for card in row["cards"]:
+            group = groups.setdefault(card["id"], {"id": card["id"], "label": card["label"], "editions": []})
+            group["editions"].append(row)
+    return [groups[key] for key in sorted(groups)]
 
 
 def edit(ctx, archive, title, category, collection=None):
@@ -121,12 +145,12 @@ def edit(ctx, archive, title, category, collection=None):
     title = E._name(title)
     if category not in CATEGORIES:
         raise VHError("Invalid variant category.")
-    old = _metadata(path)
+    with ZipFile(path) as z:
+        P._load(z)
+        old = _edition_metadata(path, json.loads(z.read("private.json")))
     collection = old.get("collection", "") if collection is None else collection.strip()
     if collection:
         collection = E._name(collection)
-    with ZipFile(path) as z:
-        P._load(z)
     if not ctx.dry_run:
         replace_bytes(_sidecar(path), json.dumps({"title": title, "category": category, "collection": collection},
                       ensure_ascii=False).encode("utf-8"))

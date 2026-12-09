@@ -938,7 +938,7 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
         search.setPlaceholderText("Search name, card ID or category…")
         layout.addWidget(search)
         category = QComboBox()
-        category.addItems(["All categories", *L.CATEGORIES])
+        category.addItem("All categories", None)
         collection = QComboBox()
         card_filter = QComboBox()
         layout.addWidget(_row(category, collection, card_filter))
@@ -951,6 +951,19 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
         storage = QLabel()
         layout.addWidget(storage)
         rows = []
+        def refresh_categories():
+            card = card_filter.currentData()
+            previous = category.currentData()
+            available = {r["category"] for r in rows if r["valid"] and
+                         (card is None or any(c["id"] == card for c in r["cards"]))}
+            with QSignalBlocker(category):
+                category.clear()
+                category.addItem("All categories", None)
+                for tag in L.CATEGORIES:
+                    if tag in available:
+                        category.addItem(tag, tag)
+                index = category.findData(previous)
+                category.setCurrentIndex(max(0, index))
         def populate():
             try:
                 loaded = L.entries(self.ctx.journal, include_legacy=legacy.isChecked())
@@ -959,16 +972,18 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
                 return
             choices.clear()
             rows[:] = loaded
-            for combo, values, first in (
-                    (collection, sorted({r["collection"] for r in rows if r["valid"] and r["collection"]}, key=str.casefold), "All collections"),
-                    (card_filter, sorted({c["id"] for r in rows if r["valid"] for c in r["cards"]}), "All cards")):
-                with QSignalBlocker(combo):
-                    combo.clear()
-                    combo.addItem(first, None)
-                    if combo is collection:
-                        combo.addItem("No collection", "")
-                    for value in values:
-                        combo.addItem(str(value) if combo is collection else f"P{value}", value)
+            with QSignalBlocker(collection), QSignalBlocker(card_filter):
+                collection.clear()
+                collection.addItem("All collections", None)
+                collection.addItem("No collection", "")
+                for group in sorted({r["collection"] for r in rows if r["valid"] and r["collection"]}, key=str.casefold):
+                    collection.addItem(group, group)
+                card_filter.clear()
+                card_filter.addItem("All cards", None)
+                for group in L.card_groups(rows):
+                    label = (self.db.name(group["id"]) if self.db else None) or group["label"]
+                    card_filter.addItem(f'P{group["id"]} · {label} ({len(group["editions"])} saved)', group["id"])
+            refresh_categories()
             for row in rows:
                 item = QListWidgetItem(row["display"])
                 item.setData(Qt.UserRole, str(row["path"]) if row["valid"] else None)
@@ -980,7 +995,7 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
             dialog.accept()
         go = _btn("Activate selected", lambda: choose("quick"), "Primary")
         review = _btn("Review / activate…", lambda: choose("activate"))
-        hint = QLabel("Close Master Duel, select a saved edition and activate it. All cards in that edition are switched. Unsaved displaced custom files are not backed up.")
+        hint = QLabel("Select a card to see only its saved editions, with your titles and manual categories. Close Master Duel before activating. A multi-card pack switches all its cards; unsaved displaced files are not backed up.")
         hint.setWordWrap(True)
         layout.addWidget(hint)
         verify = _btn("Verify installed", lambda: choose("verify"))
@@ -1015,7 +1030,10 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
         search.textChanged.connect(filter_list)
         category.currentIndexChanged.connect(filter_list)
         collection.currentIndexChanged.connect(filter_list)
-        card_filter.currentIndexChanged.connect(filter_list)
+        def card_changed(*_):
+            refresh_categories()
+            filter_list()
+        card_filter.currentIndexChanged.connect(card_changed)
         choices.itemSelectionChanged.connect(selection)
         def reload_legacy(*_):
             populate()
@@ -1160,14 +1178,29 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
             QMessageBox.information(self, "Export mod", "No native replacements in this installation history. Build an animation first.")
             return
         dialog = QDialog(self)
-        dialog.setWindowTitle("VH — Export Private Archive" if private else "VH — Export Mod ZIP")
+        dialog.setWindowTitle("VH — Save to local library" if library else ("VH — Export Private Archive" if private else "VH — Export Mod ZIP"))
         dialog.resize(720, 680)
         v = QVBoxLayout(dialog)
         name = QLineEdit()
         name.setPlaceholderText("e.g. VCVH - Crusadia Summon Animations")
         name.setToolTip("Choose the name of the exported mod collection or private archive.")
         name.setMaxLength(100)
-        v.addWidget(_row(QLabel("Mod name"), name))
+        v.addWidget(_row(QLabel("Edition title" if library else "Mod name"), name))
+        if library:
+            from vh_engine.ops import mod_library as L
+            category = QComboBox()
+            category.addItems(list(L.CATEGORIES))
+            category.setCurrentText("Unclassified")
+            collection = QLineEdit()
+            collection.setMaxLength(100)
+            collection.setPlaceholderText("Optional collection")
+            pack = QCheckBox("Save multiple selected cards as one pack")
+            v.addWidget(_row(QLabel("My category"), category))
+            v.addWidget(_row(QLabel("Collection"), collection))
+            v.addWidget(pack)
+            manual = QLabel("Only you classify your editions. Leave Unclassified if you do not want a label. A single-card edition is easiest to switch independently.")
+            manual.setWordWrap(True)
+            v.addWidget(manual)
         search = QLineEdit()
         search.setPlaceholderText("Search animation name or ID…")
         search.setToolTip("Filter the list. Checked hidden results remain selected.")
@@ -1236,13 +1269,18 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
                 return
             try:
                 E._name(name.text())
+                if library:
+                    if len(selected()) != 1 and not pack.isChecked():
+                        raise VHError("Select one card for an individual edition, or explicitly enable the multi-card pack option.")
+                    if collection.text().strip():
+                        E._name(collection.text())
                 if custom.isChecked() and len(message.toPlainText()) > 10000:
                     raise VHError("Use a custom message of at most 10,000 characters.")
             except VHError as e:
                 QMessageBox.warning(dialog, "Mod name", str(e))
                 return
             dialog.accept()
-        v.addWidget(_row(_btn("Cancel", dialog.reject), _btn("Export ZIP…", accept, "Primary")))
+        v.addWidget(_row(_btn("Cancel", dialog.reject), _btn("Save edition" if library else "Export ZIP…", accept, "Primary")))
         if dialog.exec() != QDialog.Accepted:
             return
         if library:
@@ -1251,7 +1289,8 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
             selected_cards = {r.card for r in records if r.id in ids}
             def saved(path):
                 QMessageBox.information(self, "Local mod library", f"Saved inside VH data:\n{path}" if path is not None else "Dry run verified. No variant saved.")
-            self.run(L.save, ids, name.text(), labels={c: labels[c] for c in selected_cards}, done=saved)
+            self.run(L.save, ids, name.text(), labels={c: labels[c] for c in selected_cards},
+                     category=category.currentText(), collection=collection.text(), done=saved)
             return
         from pathlib import Path
         default_export = Path(__file__).resolve().parents[3] / "Exports"

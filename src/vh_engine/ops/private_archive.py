@@ -124,7 +124,7 @@ def _archive_record(record):
     return r
 
 
-def export_private(ctx, record_ids, out, name, labels=None):
+def export_private(ctx, record_ids, out, name, labels=None, library_metadata=None):
     """Archive selected installed animations with undo data and saved source recipes."""
     ctx.guard()
     name = E._name(name)
@@ -152,6 +152,9 @@ def export_private(ctx, record_ids, out, name, labels=None):
     manifest = {"format":FORMAT,"name":name,"records":HistoryCodec.encode(records),
                 "labels":{str(r.card):str((labels or {}).get(r.card,r.card)) for r in records},
                 "files":{}}
+    if library_metadata is not None:
+        # Local metadata is stored atomically with the explicitly saved archive.
+        manifest["library_metadata"] = library_metadata
     tmp = None
     reserved = False
     total = 0
