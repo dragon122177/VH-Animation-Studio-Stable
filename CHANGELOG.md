@@ -1,5 +1,9 @@
 # Version history
 
+## 1.4.1 — Gallery workspace
+
+- Put the saved library directly inside Mods: searchable card rail, editions table, visible category and size, persistent selection during refresh, and a single details form. Save, preview and activate are accessible without reopening a browser dialog. Advanced archive operations remain in More. Recorded history is not a live verification; use Verify installed. No new dependencies or changes to archive write/activation semantics.
+
 ## 1.4.0 — Atelier
 
 - Local mod library with manually named and classified editions, exact card ID grouping, collections and explicit size reporting. Save, rename, preview, activate, export or delete saved editions; public ZIPs exclude private originals, sources and library metadata. Multiple archives can be exported together if their cards/resources do not overlap.

@@ -57,7 +57,7 @@ def entries(journal, include_legacy=False):
                                    "display": f"{title[:100]} | {category} | {collection or 'No collection'} | {label} | {cards} | {size / 1024**2:,.1f} MiB",
                                    "title": title, "category": category, "collection": collection, "size": size,
                                    "signature": signature,
-                                   "cards": [{"id": r.card, "label": str(labels.get(str(r.card), r.card))} for r in records]})
+                                   "cards": [{"id": r.card, "label": str(labels.get(str(r.card), r.card)), "record_id": r.id} for r in records]})
             except (VHError, OSError, ValueError, TypeError, KeyError, BadZipFile, RuntimeError):
                 result.append({"path": path, "valid": False,
                                "display": f"{path.name} | Unreadable — retained"})
