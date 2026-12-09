@@ -89,7 +89,7 @@ def migrate(root=None):
         else:
             if shutil.disk_usage(root).free < size:
                 raise VHError("Insufficient disk space for a verified copy.")
-            stage = Path(tempfile.mkdtemp(prefix=".vh-migrate-", dir=root))
+            stage = Path(tempfile.mkdtemp(prefix="migration-", dir=safe_path(root, ".vh_updates")))
             try:
                 _copy(source, stage, original)
                 if _snapshot(stage) != original or _snapshot(source) != original:

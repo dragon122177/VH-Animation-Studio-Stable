@@ -80,3 +80,24 @@ def test_custom_home_blocks(roots, monkeypatch):
     with pytest.raises(VHError, match="Explicit VH_HOME"):
         M.migrate(root)
     assert not (root / "VH-PORTABLE").exists()
+
+
+def test_running_launcher_blocks_migration(roots):
+    root, legacy = roots
+    with M.lock(root):
+        with pytest.raises(RuntimeError, match="already running"):
+            M.migrate(root)
+    assert not (root / "data").exists()
+
+
+def test_symlink_source_blocks_migration(roots):
+    root, legacy = roots
+    outside = root.parent / "external.txt"
+    outside.write_bytes(b"do not copy")
+    try:
+        (legacy / "linked").symlink_to(outside)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symlinks unavailable on this Windows account")
+    with pytest.raises(VHError, match="Unsafe link"):
+        M.migrate(root)
+    assert not (root / "data").exists()
