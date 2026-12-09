@@ -40,13 +40,10 @@ def test_regional_offset_is_native_setup_translation():
     assert doc["animations"]["animation"]["bones"]["root"]["scale"][-1]["x"]==1.1
 
 
-def test_preview_controls_keep_cleanup_when_switching_enhancement():
-    import os
-    os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
-    from PySide6.QtWidgets import QApplication,QComboBox,QSpinBox,QDoubleSpinBox,QCheckBox
+def test_preview_controls_keep_cleanup_when_switching_enhancement(qt_app):
+    from PySide6.QtWidgets import QComboBox,QSpinBox,QDoubleSpinBox,QCheckBox
     from types import SimpleNamespace
     from vh_engine.gui.preview_controls import PreviewControls,FIELDS
-    app=QApplication.instance() or QApplication([])
     workspace=SimpleNamespace(cv_key_color=[240,241,242],cv_key_seeds=[["protect",.4,.5]])
     combos={"cv_mode":[("Chroma","white"),("AI","matte")],
             "cv_sharp":[("Original",False),("Anime","animevideo")],
@@ -79,9 +76,16 @@ def test_preview_controls_keep_cleanup_when_switching_enhancement():
     panel.restore(panel.initial)
     assert panel.recipe({"source":"test.mp4"})==before
     panel.close()
+    panel.deleteLater()
+    for _,fields in FIELDS:
+        for name,_ in fields:
+            getattr(workspace,name).deleteLater()
+    from PySide6.QtCore import QCoreApplication, QEvent
+    QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+    qt_app.processEvents()
 
 
-def test_preview_approval_guards_dirty_or_unrendered_settings():
+def test_preview_approval_guards_dirty_or_unrendered_settings(qt_app):
     from types import SimpleNamespace
     from unittest.mock import Mock
     from PySide6.QtCore import QProcess

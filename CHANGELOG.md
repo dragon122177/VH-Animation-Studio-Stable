@@ -1,5 +1,12 @@
 # Version history
 
+## 1.4.0 — Atelier
+
+- Local mod library with manually named and classified editions, exact card ID grouping, collections and explicit size reporting. Save, rename, preview, activate, export or delete saved editions; public ZIPs exclude private originals, sources and library metadata. Multiple archives can be exported together if their cards/resources do not overlap.
+- Explicit save policy: no permanent backup of displaced custom editions, and source/settings are saved only when requested. Original backups and transaction rollback remain. New data defaults to the installation folder; existing legacy data is retained until verified offline migration.
+- Reuse the installed animation preview for saved archives, with HD/SD selection. Quick activation blocks unknown resource conflicts. Multi-card packs activate their full card set.
+- Windows regression suites separate native Qt runtime tests from engine tests; both interpreters passed 619 tests each, one optional PyTorch test skipped. Real game/GUI validation remains pending. No dependency or launcher change. Temporary private-import extraction still uses the OS temp directory.
+
 ## 1.3.23 — Responsive preview and scrollbars
 
 - Give Preview two independently scrollable, resizable panes with non-live splitter dragging, wrapped settings and fixed approval/build actions. Make scrollbars wider and higher contrast throughout Studio. Add an offscreen scroll regression; Windows UI validation pending. No engine or model changes.

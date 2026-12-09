@@ -364,7 +364,7 @@ def resolve_pop(mode, pop, motion_options=None):
 
 def apply(ctx, card: int, source, n=120, cell=1080, duration=4.8, size=None, mode="full",
           sharp=False, pop=None, donor=C.DEFAULT_DONOR, sd_scale=0.5, preview_dir=None,
-          replace_existing=False, key_options=None, motion_options=None, lossless=False, matte_options=None, preview_cache=None, reuse_exact_frames=True, reuse_static_regions=True, sd_lossless=None, offset_y=0):
+          replace_existing=False, key_options=None, motion_options=None, lossless=False, matte_options=None, preview_cache=None, reuse_exact_frames=True, reuse_static_regions=True, sd_lossless=None, offset_y=0, save_source=False):
     """Prepare the requested cut-in. Full-frame and subject modes use different default widths; explicit zoom settings take precedence."""
     if type(offset_y) is not int or not -50<=offset_y<=50:
         raise VHError("Vertical position must be between -50 and 50 percent.")
@@ -411,8 +411,10 @@ def apply(ctx, card: int, source, n=120, cell=1080, duration=4.8, size=None, mod
 
 
 
+    if type(save_source) is not bool:
+        raise VHError("Invalid save source option.")
     recipe = None
-    if native:
+    if native and save_source:
         from vh_engine.ops.autosync import save_recipe, resolve_settings
         recipe = save_recipe(ctx, card, source, dict(n=n, cell=cell, duration=duration, size=size,
                               mode=mode, sharp=sharp, pop=pop, offset_y=offset_y, sd_scale=sd_scale, key_options=key_options, motion_options=motion_options, lossless=lossless, sd_lossless=sd_lossless, reuse_exact_frames=reuse_exact_frames, reuse_static_regions=reuse_static_regions, **({"matte_options": matte_options} if matte_options is not None else {})))

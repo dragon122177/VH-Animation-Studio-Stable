@@ -39,6 +39,8 @@ JOB_TITLES = {
     "installed_preview.sequence": "Read installed animation frames",
     "private_archive.inspect_private": "Review private archive",
     "private_archive.export_private": "Export private VH archive", "private_archive.import_private": "Import private VH archive",
+    "mod_library.save": "Save to local mod library",
+    "mod_library.export_saved": "Export saved variant", "mod_library.installed_status": "Verify installed variant", "mod_library.edit": "Edit variant metadata", "mod_library.preview_saved": "Preview saved animation", "mod_library.export_selection": "Export selected variants", "mod_library.delete_saved": "Delete saved variant", "mod_library.activate_saved": "Activate saved variant",
     "mod_export.export_mod": "Export installable mod ZIP", "tx.resync": "Restore registrations", "autosync.rebuild": "Rebuild animation", "autosync.link_source": "Save animation source", "tx.undo_ids": "Undo",
     "spine.port_card": "Importing a Spine cut-in", "spine.port_all": "Importing every Spine cut-in",
     "spine.check_all": "Checking Spine cut-ins",
@@ -76,7 +78,7 @@ JOB_TITLES["app._switch_and_inject"] = "Replacing an effect sound"
 
 HEAVY = {"cutin_flip.apply", "runfx_flip.apply", "runfx_flip.set_framing", "app._switch_and_inject",
          "cutin.reskin_import", "cutin.reskin_export", "sound.inject",
-         "installed_preview.sequence", "spine.port_card", "spine.port_all", "spine.check_all", "autosync.rebuild", "mod_export.export_mod", "private_archive.export_private", "private_archive.import_private", "private_archive.inspect_private"}
+         "installed_preview.sequence", "spine.port_card", "spine.port_all", "spine.check_all", "autosync.rebuild", "mod_export.export_mod", "private_archive.export_private", "private_archive.import_private", "private_archive.inspect_private", "mod_library.save", "mod_library.export_saved", "mod_library.installed_status", "mod_library.preview_saved", "mod_library.export_selection", "mod_library.activate_saved"}
 
 
 def _job_key(fn):
@@ -327,13 +329,36 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
         clean=QPushButton("Clean safe temporary files")
         close=QPushButton("Close")
         close.clicked.connect(dialog.reject)
-        layout.addWidget(_row(clean,close))
+        migrate_button = QPushButton("Copy offline migration command")
+        layout.addWidget(_row(clean,migrate_button,close))
+        def migration_help():
+            from pathlib import Path
+            from vh_engine.installation.settings import history_home, setting
+            if setting("VH_HOME"):
+                QMessageBox.warning(dialog, "Migration", "A custom VH_HOME is configured. Its migration requires manual review.")
+                return
+            if history_home().resolve() == (storage.ROOT / "data").resolve():
+                QMessageBox.information(dialog, "Migration", "Your personal data is already local.")
+                return
+            python = Path(sys.executable)
+            if python.name.lower() == "pythonw.exe":
+                python = python.with_name("python.exe")
+            def quote(value):
+                return "'" + str(value).replace("'", "''") + "'"
+            command = "Set-Location -LiteralPath " + quote(storage.ROOT) + "; $env:PYTHONPATH = " + quote(storage.ROOT / "src") + "; & " + quote(python) + " -m vh_engine.bootstrap.data_migration"
+            QApplication.clipboard().setText(command)
+            QMessageBox.information(dialog, "Offline migration", "Command copied. Close all VH instances and CLI jobs, then paste it into PowerShell. The old data is retained and local mode is enabled only after verification. Restart VH afterwards.")
+        migrate_button.clicked.connect(migration_help)
         def refresh():
             lines=[]
             for name,size,path in storage.report():
                 value="Unavailable" if size is None else f"{size/1024**2:,.1f} MiB"
                 lines.append(f"{name}: {value}\n{path}")
-            details.setPlainText("\n\n".join(lines)+"\n\nShared external model caches are not included. Unknown older update backups and legacy temporary folders are retained.")
+            from vh_engine.installation.settings import history_home
+            home = history_home().resolve()
+            inside = home.is_relative_to(storage.ROOT.resolve())
+            location = "Portable data inside VH." if inside else "Existing external data retained. Do not change the data path until a verified migration is complete."
+            details.setPlainText(location+"\n\n"+"\n\n".join(lines)+"\n\nShared external model caches are not included. Unknown older update backups and legacy temporary folders are retained.")
         def cleanup():
             if not self._confirm("Discard the current preview cache and expired, unlocked VH temporary files? The next build may process the source again. Personal data is unaffected."):
                 return
@@ -887,24 +912,215 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
         private_body.addWidget(_btn("Export Private VH Archive…", lambda: self.on_mod_export(private=True), "Primary"))
         private_body.addWidget(_btn("Import Private VH Archive…", self.on_private_import))
         layout.addWidget(private)
+        library = QGroupBox("Local mod library")
+        library_body = QVBoxLayout(library)
+        library_note = QLabel("Save named animation editions only when requested. Switching does not save the displaced edition. Older recovery archives are separate.")
+        library_note.setWordWrap(True)
+        library_body.addWidget(library_note)
+        library_body.addWidget(_btn("Save installed animations to library…", lambda: self.on_mod_export(private=True, library=True), "Primary"))
+        library_body.addWidget(_btn("Browse saved variants…", self._browse_mod_library))
+        library_body.addWidget(_btn("Storage & cache…", self._storage))
+        layout.addWidget(library)
         layout.addStretch(1)
         return w
 
-    def on_private_import(self):
+    def _browse_mod_library(self):
+        from vh_engine.ops import mod_library as L
+        from PySide6.QtWidgets import QInputDialog
+        from pathlib import Path
+        if not self.need_game() or self._busy:
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle("VH — Local mod library")
+        dialog.resize(1040, 620)
+        layout = QVBoxLayout(dialog)
+        search = QLineEdit()
+        search.setPlaceholderText("Search name, card ID or category…")
+        layout.addWidget(search)
+        category = QComboBox()
+        category.addItem("All categories", None)
+        collection = QComboBox()
+        card_filter = QComboBox()
+        layout.addWidget(_row(category, collection, card_filter))
+        legacy = QCheckBox("Show legacy automatic recovery archives")
+        legacy.setChecked(False)
+        layout.addWidget(legacy)
+        choices = QListWidget()
+        choices.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        layout.addWidget(choices, 1)
+        storage = QLabel()
+        layout.addWidget(storage)
+        rows = []
+        def refresh_categories():
+            card = card_filter.currentData()
+            previous = category.currentData()
+            available = {r["category"] for r in rows if r["valid"] and
+                         (card is None or any(c["id"] == card for c in r["cards"]))}
+            with QSignalBlocker(category):
+                category.clear()
+                category.addItem("All categories", None)
+                for tag in L.CATEGORIES:
+                    if tag in available:
+                        category.addItem(tag, tag)
+                index = category.findData(previous)
+                category.setCurrentIndex(max(0, index))
+        def populate():
+            try:
+                loaded = L.entries(self.ctx.journal, include_legacy=legacy.isChecked())
+            except (VHError, OSError) as exc:
+                QMessageBox.warning(dialog, "Local mod library", str(exc))
+                return
+            choices.clear()
+            rows[:] = loaded
+            with QSignalBlocker(collection), QSignalBlocker(card_filter):
+                collection.clear()
+                collection.addItem("All collections", None)
+                collection.addItem("No collection", "")
+                for group in sorted({r["collection"] for r in rows if r["valid"] and r["collection"]}, key=str.casefold):
+                    collection.addItem(group, group)
+                card_filter.clear()
+                card_filter.addItem("All cards", None)
+                for group in L.card_groups(rows):
+                    label = (self.db.name(group["id"]) if self.db else None) or group["label"]
+                    card_filter.addItem(f'P{group["id"]} · {label} ({len(group["editions"])} saved)', group["id"])
+            refresh_categories()
+            for row in rows:
+                item = QListWidgetItem(row["display"])
+                item.setData(Qt.UserRole, str(row["path"]) if row["valid"] else None)
+                choices.addItem(item)
+        populate()
+        action = [None]
+        def choose(value):
+            action[0] = value
+            dialog.accept()
+        go = _btn("Activate selected", lambda: choose("quick"), "Primary")
+        review = _btn("Review / activate…", lambda: choose("activate"))
+        hint = QLabel("Select a card to see only its saved editions, with your titles and manual categories. Close Master Duel before activating. A multi-card pack switches all its cards; unsaved displaced files are not backed up.")
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+        verify = _btn("Verify installed", lambda: choose("verify"))
+        edit = _btn("Rename / classify…", lambda: choose("edit"))
+        export = _btn("Export saved ZIP…", lambda: choose("export"))
+        preview = _btn("Preview saved…", lambda: choose("preview"))
+        delete = _btn("Delete saved…", lambda: choose("delete"), "Danger")
+        singles = (review, verify, edit, preview)
+        def selected_rows():
+            return [rows[choices.row(item)] for item in choices.selectedItems()
+                    if not item.isHidden() and item.data(Qt.UserRole)]
+        def selection(*_):
+            picked = selected_rows()
+            for button in singles:
+                button.setEnabled(len(picked) == 1)
+            go.setEnabled(len(picked) == 1 and not picked[0]["legacy"])
+            export.setEnabled(1 <= len(picked) <= 64)
+            delete.setEnabled(len(picked) == 1 and not picked[0]["legacy"])
+            total = sum(r.get("size", 0) for r in rows)
+            size = sum(r.get("size", 0) for r in picked)
+            storage.setText(f"{len(picked)} selected · {size / 1024**2:,.1f} MiB | Listed readable archives: {total / 1024**2:,.1f} MiB (archive bytes)")
+        def filter_list(*_):
+            for i, row in enumerate(rows):
+                item = choices.item(i)
+                item.setHidden(search.text().casefold().strip() not in item.text().casefold() or
+                               (category.currentIndex() != 0 and row.get("category") != category.currentText()) or
+                               (collection.currentIndex() != 0 and row.get("collection") != collection.currentData()) or
+                               (card_filter.currentIndex() != 0 and card_filter.currentData() not in {c["id"] for c in row.get("cards", [])}))
+                if item.isHidden():
+                    item.setSelected(False)
+            selection()
+        search.textChanged.connect(filter_list)
+        category.currentIndexChanged.connect(filter_list)
+        collection.currentIndexChanged.connect(filter_list)
+        def card_changed(*_):
+            refresh_categories()
+            filter_list()
+        card_filter.currentIndexChanged.connect(card_changed)
+        choices.itemSelectionChanged.connect(selection)
+        def reload_legacy(*_):
+            populate()
+            filter_list()
+        legacy.toggled.connect(reload_legacy)
+        selection()
+        layout.addWidget(_row(preview, verify, edit, export))
+        layout.addWidget(_row(delete, review, _btn("Close", dialog.reject), go))
+        if dialog.exec() != QDialog.Accepted:
+            return
+        picked = selected_rows()
+        if not picked or (action[0] != "export" and len(picked) != 1):
+            return
+        row = picked[0]
+        path = str(row["path"])
+        if action[0] == "quick":
+            def activated(result):
+                if result["dry_run"]:
+                    message = "Dry run verified — no animation changed."
+                else:
+                    message = f'{row["title"]} is active. {result["imported"]} applied; {result["already_registered"]} already active. You can now launch Master Duel.'
+                QMessageBox.information(self, "Activate saved edition", message)
+            self.run(L.activate_saved, path, done=activated)
+        elif action[0] == "activate":
+            self.on_private_import(path)
+        elif action[0] == "preview":
+            from vh_engine.ops import cutin as C
+            from vh_engine.gui.video_preview import InstalledPreviewDialog
+            cards = row["cards"]
+            labels = [f'P{c["id"]} — {c["label"]}' for c in cards]
+            chosen, ok = QInputDialog.getItem(self, "Preview saved animation", "Card:", labels, 0, False)
+            if not ok:
+                return
+            quality, ok = QInputDialog.getItem(self, "Preview quality", "Quality:", [C.HD, C.SD], 0, False)
+            if not ok:
+                return
+            def viewed(result):
+                InstalledPreviewDialog(self, result, row["title"]).exec()
+            self.run(L.preview_saved, path, cards[labels.index(chosen)]["id"], quality, done=viewed)
+        elif action[0] == "verify":
+            def verified(result):
+                QMessageBox.information(self, "Installed variant", "\n".join(f'P{r["card"]} {r["label"]}: {r["status"]}' for r in result))
+            self.run(L.installed_status, path, done=verified)
+        elif action[0] == "edit":
+            title, ok = QInputDialog.getText(self, "Rename variant", "Local display name:", text=row["title"])
+            if not ok:
+                return
+            tag, ok = QInputDialog.getItem(self, "Classify variant", "Category:", list(L.CATEGORIES), L.CATEGORIES.index(row["category"]), False)
+            if not ok:
+                return
+            group, ok = QInputDialog.getText(self, "Collection", "Local collection name (empty = no collection):", text=row["collection"])
+            if ok:
+                self.run(L.edit, path, title, tag, group)
+        elif action[0] == "delete":
+            try:
+                token = L.delete_token(self.ctx.journal, path)
+            except (VHError, OSError) as exc:
+                QMessageBox.warning(self, "Delete saved variant", str(exc))
+                return
+            if self._confirm(f'Permanently delete "{row["title"]}" ({row["size"] / 1024**2:,.1f} MiB) from the library? No backup or recycle copy will be created. The installed animation and original backups will not be changed.'):
+                def deleted(result):
+                    QMessageBox.information(self, "Delete saved variant", "Saved edition deleted." if result else "Dry run — nothing deleted.")
+                self.run(L.delete_saved, path, token, done=deleted)
+        elif action[0] == "export":
+            name, ok = QInputDialog.getText(self, "Export saved variant", "Public ZIP name (choose what recipients will see):", text="VCVH - Animation")
+            if not ok:
+                return
+            root = Path(__file__).resolve().parents[3]
+            folder = QFileDialog.getExistingDirectory(self, "Public ZIP destination", str(root / "Exports" if (root / "Exports").is_dir() else root))
+            if folder:
+                def exported(result):
+                    QMessageBox.information(self, "Export saved variant", f"Created:\n{result}" if result else "Dry run verified; no ZIP created.")
+                self.run(L.export_selection, [str(r["path"]) for r in picked], folder, name, done=exported)
+
+    def on_private_import(self, path=None):
         from vh_engine.ops import private_archive as P
         if not self.need_game():
             return
-        path, _ = QFileDialog.getOpenFileName(self, "Import your private archive", "", "VH private archive (*.vhmod.zip)")
+        if path is None:
+            path, _ = QFileDialog.getOpenFileName(self, "Import your private archive", "", "VH private archive (*.vhmod.zip)")
         if not path:
             return
         def complete(result):
             text = ("Dry run verified. " if result["dry_run"] else "Import complete. ") + (
                 f'{result["imported"]} imported; {result["replaced"]} prior records replaced; '
                 f'{result["already_registered"]} already registered. Unrelated history preserved.')
-            if result.get("recovery"):
-                text += "\n\nPrevious live files and records saved to:\n" + result["recovery"]
-            if result.get("previous_archives"):
-                text += "\n\nPrevious registered versions (importable):\n" + "\n".join(result["previous_archives"])
+            text += "\n\nNo displaced edition was saved. Previously saved library files and original backups are unchanged."
             QMessageBox.information(self,"Private archive",text)
         def reviewed(review):
             dialog=QDialog(self)
@@ -933,11 +1149,11 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
             details.setPlainText("\n".join(lines))
             layout.addWidget(details,1)
             risky=any(r["action"]=="replace_unregistered" for r in review["rows"])
-            warning=QLabel("Unknown resources may be from another mod or game update. Their current bytes will be backed up separately; the archive originals may not match this game version. Only continue if you trust the archive and accept that the game may need repair." if risky else
-                           "Registered replacements preserve the previous record and files. Matching unregistered animations can recover their history. No unrelated records will be removed.")
+            warning=QLabel("Unknown resources may be from another mod or game update. They will be overwritten without a permanent backup; archive originals may not match this game version. Only continue if you accept losing those files and the risk of needing game repair." if risky else
+                           "Replacing an edition discards the currently installed custom files unless you have explicitly saved them. Original backups and unrelated records are preserved. Cancel and Save to library first if you want to keep this edition.")
             warning.setWordWrap(True)
             layout.addWidget(warning)
-            consent=QCheckBox("I understand the listed replacements and want to proceed")
+            consent=QCheckBox("I understand unsaved custom versions will not be backed up")
             consent.setToolTip("Confirm only after reviewing archive conflicts, replacements and backup warnings.")
             layout.addWidget(consent)
             go=_btn("Yes, import / replace",dialog.accept,"Primary")
@@ -949,7 +1165,7 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
                 QTimer.singleShot(0,lambda:self.run(P.import_private,path,approval=review["token"],done=complete))
         self.run(P.inspect_private,path,done=reviewed)
 
-    def on_mod_export(self, private=False):
+    def on_mod_export(self, private=False, library=False):
         from vh_engine.ops import mod_export as E
         if not self.need_game():
             return
@@ -962,14 +1178,29 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
             QMessageBox.information(self, "Export mod", "No native replacements in this installation history. Build an animation first.")
             return
         dialog = QDialog(self)
-        dialog.setWindowTitle("VH — Export Private Archive" if private else "VH — Export Mod ZIP")
+        dialog.setWindowTitle("VH — Save to local library" if library else ("VH — Export Private Archive" if private else "VH — Export Mod ZIP"))
         dialog.resize(720, 680)
         v = QVBoxLayout(dialog)
         name = QLineEdit()
         name.setPlaceholderText("e.g. VCVH - Crusadia Summon Animations")
         name.setToolTip("Choose the name of the exported mod collection or private archive.")
         name.setMaxLength(100)
-        v.addWidget(_row(QLabel("Mod name"), name))
+        v.addWidget(_row(QLabel("Edition title" if library else "Mod name"), name))
+        if library:
+            from vh_engine.ops import mod_library as L
+            category = QComboBox()
+            category.addItems(list(L.CATEGORIES))
+            category.setCurrentText("Unclassified")
+            collection = QLineEdit()
+            collection.setMaxLength(100)
+            collection.setPlaceholderText("Optional collection")
+            pack = QCheckBox("Save multiple selected cards as one pack")
+            v.addWidget(_row(QLabel("My category"), category))
+            v.addWidget(_row(QLabel("Collection"), collection))
+            v.addWidget(pack)
+            manual = QLabel("Only you classify your editions. Leave Unclassified if you do not want a label. A single-card edition is easiest to switch independently.")
+            manual.setWordWrap(True)
+            v.addWidget(manual)
         search = QLineEdit()
         search.setPlaceholderText("Search animation name or ID…")
         search.setToolTip("Filter the list. Checked hidden results remain selected.")
@@ -1038,16 +1269,32 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
                 return
             try:
                 E._name(name.text())
+                if library:
+                    if len(selected()) != 1 and not pack.isChecked():
+                        raise VHError("Select one card for an individual edition, or explicitly enable the multi-card pack option.")
+                    if collection.text().strip():
+                        E._name(collection.text())
                 if custom.isChecked() and len(message.toPlainText()) > 10000:
                     raise VHError("Use a custom message of at most 10,000 characters.")
             except VHError as e:
                 QMessageBox.warning(dialog, "Mod name", str(e))
                 return
             dialog.accept()
-        v.addWidget(_row(_btn("Cancel", dialog.reject), _btn("Export ZIP…", accept, "Primary")))
+        v.addWidget(_row(_btn("Cancel", dialog.reject), _btn("Save edition" if library else "Export ZIP…", accept, "Primary")))
         if dialog.exec() != QDialog.Accepted:
             return
-        folder = QFileDialog.getExistingDirectory(self, "Save installable mod ZIP to")
+        if library:
+            from vh_engine.ops import mod_library as L
+            ids = selected()
+            selected_cards = {r.card for r in records if r.id in ids}
+            def saved(path):
+                QMessageBox.information(self, "Local mod library", f"Saved inside VH data:\n{path}" if path is not None else "Dry run verified. No variant saved.")
+            self.run(L.save, ids, name.text(), labels={c: labels[c] for c in selected_cards},
+                     category=category.currentText(), collection=collection.text(), done=saved)
+            return
+        from pathlib import Path
+        default_export = Path(__file__).resolve().parents[3] / "Exports"
+        folder = QFileDialog.getExistingDirectory(self, "Save installable mod ZIP to", str(default_export if default_export.is_dir() else default_export.parent))
         if folder:
             def complete(path):
                 if path is not None:

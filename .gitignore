@@ -10,3 +10,9 @@ data/
 library/
 backups/
 *.log
+
+Exports/
+*.vhmod.zip
+
+VH-PORTABLE
+.vh-migrate-*/

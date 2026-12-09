@@ -207,7 +207,7 @@ def rebuild(ctx, card):
     # Never use old backups as a template. Native plan validates the current bundles.
     proxy = _ReplaceJournal(ctx.journal, rec)
     sub = Ctx(ctx.game, dry_run=ctx.dry_run, journal=proxy, check_running=ctx.check_running)
-    return cutin_flip.apply(sub, card, src, replace_existing=True, **resolve_settings(ctx, recipe))
+    return cutin_flip.apply(sub, card, src, replace_existing=True, save_source=True, **resolve_settings(ctx, recipe))
 
 
 def unlink_stale(ctx, card):

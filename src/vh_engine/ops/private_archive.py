@@ -1,5 +1,4 @@
 """Personal native-animation archives; never part of public mod ZIPs."""
-from dataclasses import asdict
 from copy import deepcopy
 import hashlib
 import json
@@ -7,7 +6,6 @@ import os
 from pathlib import Path
 import re
 import tempfile
-import uuid
 from zipfile import ZipFile, ZIP_DEFLATED
 
 from vh_engine import progress
@@ -126,7 +124,7 @@ def _archive_record(record):
     return r
 
 
-def export_private(ctx, record_ids, out, name, labels=None):
+def export_private(ctx, record_ids, out, name, labels=None, library_metadata=None):
     """Archive selected installed animations with undo data and saved source recipes."""
     ctx.guard()
     name = E._name(name)
@@ -154,6 +152,9 @@ def export_private(ctx, record_ids, out, name, labels=None):
     manifest = {"format":FORMAT,"name":name,"records":HistoryCodec.encode(records),
                 "labels":{str(r.card):str((labels or {}).get(r.card,r.card)) for r in records},
                 "files":{}}
+    if library_metadata is not None:
+        # Local metadata is stored atomically with the explicitly saved archive.
+        manifest["library_metadata"] = library_metadata
     tmp = None
     reserved = False
     total = 0
@@ -328,7 +329,7 @@ def inspect_private(ctx, archive):
 
 
 def import_private(ctx, archive, approval=None):
-    """Install, adopt or explicitly replace compatible native animation records."""
+    """Install or replace; only original backups survive a successful swap."""
     ctx.guard()
     history=ctx.journal.load()
     registered=E._registered(ctx)
@@ -364,8 +365,6 @@ def import_private(ctx, archive, approval=None):
         observed=dict(review_observed)
         skipped=0
         superseded=set()
-        recovery=None
-        recovery_paths=[]
         def watch(path):
             if path not in observed:
                 observed[path]=fingerprint(path)
@@ -385,26 +384,6 @@ def import_private(ctx, archive, approval=None):
             previous=replacements.get(r.id)
             if previous is not None:
                 superseded.add(previous.id)
-            if action in ("replace_registered","reinstall_registered","replace_unregistered"):
-                if recovery is None:
-                    recovery=_safe(ctx.journal.folder,"import-recovery/"+uuid.uuid4().hex)
-                # Keep every displaced live resource separately from the archive's
-                # original backups; unknown files must never be called originals.
-                for rel in r.modified:
-                    target=_safe(ctx.game.root,rel)
-                    dest=_safe(recovery,f"P{r.card}/0000/"+rel)
-                    if watch(dest) is not None:
-                        raise VHError("Recovery destination already exists.")
-                    writes[dest]=target
-                    recovery_paths.append(dest)
-                snapshot=root/("recovery-"+str(r.card)+".json")
-                snapshot.write_text(json.dumps({"incoming":row["incoming"],"action":action,
-                    "previous_record":asdict(previous or same) if previous or same else None,
-                    "files":{rel:observed[_safe(ctx.game.root,rel)] for rel in r.modified}},
-                    indent=2,ensure_ascii=False),encoding="utf-8")
-                dest=_safe(recovery,f"P{r.card}/previous.json")
-                watch(dest)
-                writes[dest]=snapshot
             for rel in r.modified:
                 target=_safe(ctx.game.root,rel)
                 new=files["current/"+rel]["sha256"]
@@ -428,19 +407,8 @@ def import_private(ctx, archive, approval=None):
                     r.meta["source"]=r.meta["recipe"]["source"]
                 additions.append(r)
 
-        # Save all registered versions being replaced as normal importable
-        # archives when their live bytes still match the recorded version.
-        # Other displaced files are preserved in the transaction recovery folder.
-        prior_archives=[]
-        if not ctx.dry_run and replacements:
-            for old in replacements.values():
-                if all(_hashes(_safe(ctx.game.root,rel))[0]==old.meta["sha"][rel] for rel in old.modified):
-                    dest=_safe(ctx.journal.folder,"private-versions")
-                    dest.mkdir(parents=True,exist_ok=True)
-                    archive_name=f"P{old.card}-{old.id}-{uuid.uuid4().hex[:8]}"
-                    prior_archives.append(str(export_private(ctx,[old.id],dest,archive_name,
-                                      labels={old.card:old.meta.get("private_archive_label",old.card)})))
-
+        # execute() provides a transaction-only rollback journal. No displaced
+        # creative files or reusable versions are retained after a successful swap.
         def validate():
             if ctx.journal.load()!=history or E._registered(ctx)!=registered:
                 raise VHError("History or registration changed during import. Retry.")
@@ -448,8 +416,7 @@ def import_private(ctx, archive, approval=None):
                 if fingerprint(path)!=digest:
                     raise VHError("Resource changed during import: "+path.name)
         def copy():
-            ordered=sorted(writes.items(),key=lambda pair: pair[0] not in recovery_paths)
-            for i,(dest,src) in enumerate(ordered,1):
+            for i,(dest,src) in enumerate(writes.items(),1):
                 ctx.copy(src,dest)
                 progress.tick("Restoring archive resources",i,len(writes))
         def persist():
@@ -460,5 +427,5 @@ def import_private(ctx, archive, approval=None):
                     ctx.journal._save([*(r for r in history if r.id not in superseded),*additions])
         execute(ctx,[copy,persist],[*writes,ctx.journal.file],validate=validate)
         return {"imported":len(additions),"already_registered":skipped,"dry_run":ctx.dry_run,
-                "replaced":len(superseded),"recovery":str(recovery) if recovery and not ctx.dry_run else None,
-                "previous_archives":prior_archives}
+                "replaced":len(superseded),"recovery":None,
+                "previous_archives":[]}

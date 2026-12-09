@@ -211,7 +211,7 @@ def _source_build(env, tmp_path):
     src = tmp_path / 'source.mp4'
     src.write_bytes(b'original video')
     ctx.game.group = 'v1'
-    rec = V.apply(ctx, CARD, src, n=4, cell=8, duration=8, replace_existing=True)
+    rec = V.apply(ctx, CARD, src, n=4, cell=8, duration=8, replace_existing=True, save_source=True)
     return ctx, originals, rec, src
 
 
@@ -455,3 +455,13 @@ def test_independent_formats_mixed_native_export(multi,tmp_path,monkeypatch):
         assert len([n for n in z.namelist() if n.startswith('0000/')])==9
     C.remove(ctx,CARD)
     assert all(ctx.game.find_logical(lp).read_bytes()==d for lp,d in originals.items())
+
+
+def test_build_default_does_not_copy_source(env,tmp_path):
+    ctx, _, originals = env
+    src = tmp_path/"unsaved.mp4"
+    src.write_bytes(b"source")
+    rec = V.apply(ctx,CARD,src,n=4,cell=8,replace_existing=True)
+    assert rec.meta.get("recipe") is None
+    assert not (ctx.journal.folder/"library").exists()
+    assert all(ctx.journal.backup_path(rec,rel).is_file() for rel in rec.modified)

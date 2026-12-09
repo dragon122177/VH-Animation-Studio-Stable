@@ -28,6 +28,30 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
       - run: python -m pip install -e ".[gui,dev]"
-      - run: python -m compileall -q src tests
-      - name: Full regression suite (includes recovery, cache and preview safety)
-        run: python -m pytest -q
+      - name: Compile source and tests
+        id: compile
+        run: python -m compileall -q src tests
+      - name: Engine and non-widget regression suite
+        shell: pwsh
+        run: |
+          python -X faulthandler -u -m pytest -q --strict-markers -m "not qt_runtime" --vh-headless-engine --junitxml=pytest-engine.xml
+          $code = $LASTEXITCODE
+          Write-Host "Engine Python process exit code: $code"
+          exit $code
+      - name: Qt widget regression suite (separate process)
+        if: ${{ !cancelled() && steps.compile.conclusion == 'success' }}
+        shell: pwsh
+        run: |
+          python -X faulthandler -u -m pytest -q --strict-markers -m qt_runtime --junitxml=pytest-qt.xml
+          $code = $LASTEXITCODE
+          Write-Host "Qt Python process exit code: $code"
+          exit $code
+      - name: Upload regression diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regression-python-${{ matrix.python }}
+          path: |
+            pytest-engine.xml
+            pytest-qt.xml
+          if-no-files-found: warn

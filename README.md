@@ -18,6 +18,8 @@ Spine imports can use an individual source or a collection with `P<game ID>.zip`
 
 **Mods** exports verified compatible native replacements as a ZIP containing `0000/`, VCVH-branded installation instructions listing selected animations, with an optional custom message and optional compatibility manifest (off by default in the desktop export dialog). Recipients can extract the archive into a compatible target installation without running VH. Share only assets you are authorized to distribute.
 
+**Local mod library (Atelier)** — In Mods, use **Save installed animations to library…** to save a named edition explicitly. Choose a category yourself, optionally assign a collection, and normally save one card per edition. Browse by card ID, title or category; preview saved animations, activate compatible editions with Master Duel closed, or export selected non-overlapping editions into a public ZIP. A multi-card pack activates all its cards. No automatic classification or permanent backup of displaced custom versions. Existing original backups and explicitly saved source media are preserved. Deleting an edition is explicit and does not uninstall it.
+
 ## Local data and updates
 
 `VH_HOME` takes precedence over local settings. Fresh folders with `VH-PORTABLE` keep data under `data/`; other installations default to `%LOCALAPPDATA%\VH`. Preserve the resolved data directory when migrating. Do not rename backups or source-library paths. Local models, `.venv`, `.vh_runtime`, settings, target assets and history are not distributed.

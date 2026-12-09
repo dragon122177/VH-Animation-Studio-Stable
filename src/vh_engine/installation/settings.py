@@ -25,11 +25,19 @@ def read_only():
     return (setting('VH_READONLY') or '').strip().casefold() not in ('', '0', 'false', 'no', 'off')
 
 
+def installation_root():
+    return Path(__file__).resolve().parents[3]
+
+
 def history_home():
     explicit = setting('VH_HOME')
     if explicit:
         return Path(explicit).expanduser()
-    root = Path(__file__).resolve().parents[3]
+    root = installation_root()
+    local = root / 'data'
+    legacy = Path(os.environ.get('LOCALAPPDATA') or Path.home()) / 'VH'
+    # Preserve existing history until an explicit, verified migration. Never
+    # silently open an empty journal in place of an older installation.
     if (root / 'VH-PORTABLE').is_file():
-        return root / 'data'
-    return Path(os.environ.get('LOCALAPPDATA') or Path.home()) / 'VH'
+        return local
+    return legacy if legacy.exists() else local
