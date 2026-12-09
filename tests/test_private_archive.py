@@ -360,3 +360,46 @@ def test_export_multiple_distinct_cards_and_reject_conflicting_editions(state, m
     assert other_path.read_bytes() == b"second original"
     assert ctx.journal.file.read_bytes() == journal_before
     assert not list(out.glob(".vh-export-*"))
+
+
+def test_quick_switch_between_saved_editions(state):
+    from copy import deepcopy
+    from vh_engine.ops import mod_library as L
+    ctx, r, path, src, out = state
+    a = L.save(ctx, [r.id], "Edition A")
+    restore(ctx, [r])
+    other = deepcopy(r)
+    other.id = "123456789abc"
+    rel = next(iter(r.modified))
+    other.meta["sha"][rel] = sha(b"another edition")
+    backup = ctx.journal.backup_path(other,rel)
+    backup.parent.mkdir(parents=True)
+    backup.write_bytes(b"original")
+    path.write_bytes(b"another edition")
+    ctx.journal.commit(other)
+    b = L.save(ctx, [other.id], "Edition B")
+    assert L.activate_saved(ctx, a)["replaced"] == 1
+    assert path.read_bytes() == b"modified"
+    assert L.activate_saved(ctx, b)["replaced"] == 1
+    assert path.read_bytes() == b"another edition"
+    assert L.activate_saved(ctx, b)["already_registered"] == 1
+    assert len(L.entries(ctx.journal)) == 2
+    assert not (ctx.journal.folder/"private-versions").exists()
+    assert not (ctx.journal.folder/"import-recovery").exists()
+    assert ctx.journal.backup_path(other, rel).read_bytes() == b"original"
+
+
+def test_quick_switch_blocks_unknown_mod_and_respects_dry_run(state):
+    from vh_engine.ops import mod_library as L
+    ctx, r, path, src, out = state
+    a = L.save(ctx, [r.id], "Edition A")
+    restore(ctx, [r])
+    ctx.dry_run = True
+    assert L.activate_saved(ctx, a)["dry_run"]
+    assert path.read_bytes() == b"original"
+    ctx.dry_run = False
+    path.write_bytes(b"unknown external mod")
+    with pytest.raises(VHError, match="Quick activation blocked"):
+        L.activate_saved(ctx, a)
+    assert path.read_bytes() == b"unknown external mod"
+    assert ctx.journal.load() == []

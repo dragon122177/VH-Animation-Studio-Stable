@@ -133,6 +133,23 @@ def edit(ctx, archive, title, category, collection=None):
     return title
 
 
+def activate_saved(ctx, archive):
+    """Explicit quick switch: only known compatible installed/original resources.
+
+    Unknown unregistered modifications need the separate detailed import review.
+    The import engine rechecks the review token and validates all archive bytes.
+    """
+    path = _member(ctx.journal, archive)
+    if path.parent != destination(ctx.journal):
+        raise VHError("Quick activation is only for manually saved editions. Use Review / activate for legacy archives.")
+    review = P.inspect_private(ctx, path)
+    if any(row["action"] not in ("install", "adopt", "already_registered",
+                                  "replace_registered", "reinstall_registered") for row in review["rows"]):
+        raise VHError("Unknown installed resources. Quick activation blocked; use Review / activate to inspect conflicts.")
+    result = P.import_private(ctx, path, approval=review["token"])
+    return result
+
+
 def installed_status(ctx, archive):
     """Explicit live verification, not a scan on every library refresh."""
     path = _member(ctx.journal, archive)

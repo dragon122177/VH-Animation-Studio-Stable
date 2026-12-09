@@ -40,7 +40,7 @@ JOB_TITLES = {
     "private_archive.inspect_private": "Review private archive",
     "private_archive.export_private": "Export private VH archive", "private_archive.import_private": "Import private VH archive",
     "mod_library.save": "Save to local mod library",
-    "mod_library.export_saved": "Export saved variant", "mod_library.installed_status": "Verify installed variant", "mod_library.edit": "Edit variant metadata", "mod_library.preview_saved": "Preview saved animation", "mod_library.export_selection": "Export selected variants", "mod_library.delete_saved": "Delete saved variant",
+    "mod_library.export_saved": "Export saved variant", "mod_library.installed_status": "Verify installed variant", "mod_library.edit": "Edit variant metadata", "mod_library.preview_saved": "Preview saved animation", "mod_library.export_selection": "Export selected variants", "mod_library.delete_saved": "Delete saved variant", "mod_library.activate_saved": "Activate saved variant",
     "mod_export.export_mod": "Export installable mod ZIP", "tx.resync": "Restore registrations", "autosync.rebuild": "Rebuild animation", "autosync.link_source": "Save animation source", "tx.undo_ids": "Undo",
     "spine.port_card": "Importing a Spine cut-in", "spine.port_all": "Importing every Spine cut-in",
     "spine.check_all": "Checking Spine cut-ins",
@@ -78,7 +78,7 @@ JOB_TITLES["app._switch_and_inject"] = "Replacing an effect sound"
 
 HEAVY = {"cutin_flip.apply", "runfx_flip.apply", "runfx_flip.set_framing", "app._switch_and_inject",
          "cutin.reskin_import", "cutin.reskin_export", "sound.inject",
-         "installed_preview.sequence", "spine.port_card", "spine.port_all", "spine.check_all", "autosync.rebuild", "mod_export.export_mod", "private_archive.export_private", "private_archive.import_private", "private_archive.inspect_private", "mod_library.save", "mod_library.export_saved", "mod_library.installed_status", "mod_library.preview_saved", "mod_library.export_selection"}
+         "installed_preview.sequence", "spine.port_card", "spine.port_all", "spine.check_all", "autosync.rebuild", "mod_export.export_mod", "private_archive.export_private", "private_archive.import_private", "private_archive.inspect_private", "mod_library.save", "mod_library.export_saved", "mod_library.installed_status", "mod_library.preview_saved", "mod_library.export_selection", "mod_library.activate_saved"}
 
 
 def _job_key(fn):
@@ -978,13 +978,17 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
         def choose(value):
             action[0] = value
             dialog.accept()
-        go = _btn("Review / activate…", lambda: choose("activate"), "Primary")
+        go = _btn("Activate selected", lambda: choose("quick"), "Primary")
+        review = _btn("Review / activate…", lambda: choose("activate"))
+        hint = QLabel("Close Master Duel, select a saved edition and activate it. All cards in that edition are switched. Unsaved displaced custom files are not backed up.")
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
         verify = _btn("Verify installed", lambda: choose("verify"))
         edit = _btn("Rename / classify…", lambda: choose("edit"))
         export = _btn("Export saved ZIP…", lambda: choose("export"))
         preview = _btn("Preview saved…", lambda: choose("preview"))
         delete = _btn("Delete saved…", lambda: choose("delete"), "Danger")
-        singles = (go, verify, edit, preview)
+        singles = (review, verify, edit, preview)
         def selected_rows():
             return [rows[choices.row(item)] for item in choices.selectedItems()
                     if not item.isHidden() and item.data(Qt.UserRole)]
@@ -992,6 +996,7 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
             picked = selected_rows()
             for button in singles:
                 button.setEnabled(len(picked) == 1)
+            go.setEnabled(len(picked) == 1 and not picked[0]["legacy"])
             export.setEnabled(1 <= len(picked) <= 64)
             delete.setEnabled(len(picked) == 1 and not picked[0]["legacy"])
             total = sum(r.get("size", 0) for r in rows)
@@ -1018,7 +1023,7 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
         legacy.toggled.connect(reload_legacy)
         selection()
         layout.addWidget(_row(preview, verify, edit, export))
-        layout.addWidget(_row(delete, _btn("Close", dialog.reject), go))
+        layout.addWidget(_row(delete, review, _btn("Close", dialog.reject), go))
         if dialog.exec() != QDialog.Accepted:
             return
         picked = selected_rows()
@@ -1026,7 +1031,15 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
             return
         row = picked[0]
         path = str(row["path"])
-        if action[0] == "activate":
+        if action[0] == "quick":
+            def activated(result):
+                if result["dry_run"]:
+                    message = "Dry run verified — no animation changed."
+                else:
+                    message = f'{row["title"]} is active. {result["imported"]} applied; {result["already_registered"]} already active. You can now launch Master Duel.'
+                QMessageBox.information(self, "Activate saved edition", message)
+            self.run(L.activate_saved, path, done=activated)
+        elif action[0] == "activate":
             self.on_private_import(path)
         elif action[0] == "preview":
             from vh_engine.ops import cutin as C
