@@ -482,6 +482,7 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
             QTimer.singleShot(0, lambda: self._scan_sync(True))
         except VHError as e:
             self.ctx = None
+            self.mod_library.set_rows([], None)
             self.game_label.setText("Game not found")
             self.game_label.setToolTip(str(e))
             log.error(str(e))
@@ -895,161 +896,43 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
 
     # ------------------------------------------------------------------ mod export
     def _tab_mods(self):
-        w = QWidget()
-        layout = QVBoxLayout(w)
-        group = QGroupBox("Share your animations")
-        body = QVBoxLayout(group)
-        note = QLabel("Create a single ZIP with the 0000 folder, ready to extract into a compatible game installation. No VH installation is required for recipients. Back up the original resources first.")
-        note.setWordWrap(True)
-        body.addWidget(note)
-        body.addWidget(_btn("Export Mod ZIP…", self.on_mod_export, "Primary"))
-        layout.addWidget(group)
-        private = QGroupBox("Private archives — for your own VH library")
-        private_body = QVBoxLayout(private)
-        note = QLabel("Preserve selected animations, original backups, history and saved source media in a .vhmod.zip archive. Import directly without extracting. Keep these archives private; do not upload them to Nexus.")
-        note.setWordWrap(True)
-        private_body.addWidget(note)
-        private_body.addWidget(_btn("Export Private VH Archive…", lambda: self.on_mod_export(private=True), "Primary"))
-        private_body.addWidget(_btn("Import Private VH Archive…", self.on_private_import))
-        layout.addWidget(private)
-        library = QGroupBox("Local mod library")
-        library_body = QVBoxLayout(library)
-        library_note = QLabel("Save named animation editions only when requested. Switching does not save the displaced edition. Older recovery archives are separate.")
-        library_note.setWordWrap(True)
-        library_body.addWidget(library_note)
-        library_body.addWidget(_btn("Save installed animations to library…", lambda: self.on_mod_export(private=True, library=True), "Primary"))
-        library_body.addWidget(_btn("Browse saved variants…", self._browse_mod_library))
-        library_body.addWidget(_btn("Storage & cache…", self._storage))
-        layout.addWidget(library)
-        layout.addStretch(1)
-        return w
+        from .mod_library_panel import LibraryPanel
+        self.mod_library = LibraryPanel(
+            self._library_action,
+            lambda: self.on_mod_export(private=True, library=True),
+            self._browse_mod_library, self._storage, self.on_mod_export,
+            self.on_private_import, lambda: self.on_mod_export(private=True))
+        return self.mod_library
 
     def _browse_mod_library(self):
+        if not self.ctx:
+            self.mod_library.set_rows([], None)
+            return
+        if self._busy:
+            return
+        from vh_engine.ops import mod_library as L
+        try:
+            rows = L.entries(self.ctx.journal, include_legacy=self.mod_library.legacy)
+            names = {g["id"]: (self.db.name(g["id"]) or g["label"]) for g in L.card_groups(rows)} if self.db else {}
+            history = self.ctx.journal.load()
+            active = {(r.id, r.card) for r in history if r.meta.get("group") in (None, getattr(self.ctx.game, "group", None))}
+            recorded = {str(r["path"]) for r in rows if r["valid"] and all((c["record_id"], c["id"]) in active for c in r["cards"])}
+            self.mod_library.set_rows(rows, str(self.ctx.journal.folder), names, recorded)
+        except (VHError, OSError, ValueError) as exc:
+            self.mod_library.set_rows([], None)
+            log.warning("Library unavailable: %s", exc)
+            self.mod_library.summary.setText("Library unavailable — use Refresh to retry")
+            self.mod_library.summary.setToolTip(str(exc))
+
+    def _library_action(self, action, picked, selected_card=None):
         from vh_engine.ops import mod_library as L
         from PySide6.QtWidgets import QInputDialog
         from pathlib import Path
-        if not self.need_game() or self._busy:
-            return
-        dialog = QDialog(self)
-        dialog.setWindowTitle("VH — Local mod library")
-        dialog.resize(1040, 620)
-        layout = QVBoxLayout(dialog)
-        search = QLineEdit()
-        search.setPlaceholderText("Search name, card ID or category…")
-        layout.addWidget(search)
-        category = QComboBox()
-        category.addItem("All categories", None)
-        collection = QComboBox()
-        card_filter = QComboBox()
-        layout.addWidget(_row(category, collection, card_filter))
-        legacy = QCheckBox("Show legacy automatic recovery archives")
-        legacy.setChecked(False)
-        layout.addWidget(legacy)
-        choices = QListWidget()
-        choices.setSelectionMode(QAbstractItemView.ExtendedSelection)
-        layout.addWidget(choices, 1)
-        storage = QLabel()
-        layout.addWidget(storage)
-        rows = []
-        def refresh_categories():
-            card = card_filter.currentData()
-            previous = category.currentData()
-            available = {r["category"] for r in rows if r["valid"] and
-                         (card is None or any(c["id"] == card for c in r["cards"]))}
-            with QSignalBlocker(category):
-                category.clear()
-                category.addItem("All categories", None)
-                for tag in L.CATEGORIES:
-                    if tag in available:
-                        category.addItem(tag, tag)
-                index = category.findData(previous)
-                category.setCurrentIndex(max(0, index))
-        def populate():
-            try:
-                loaded = L.entries(self.ctx.journal, include_legacy=legacy.isChecked())
-            except (VHError, OSError) as exc:
-                QMessageBox.warning(dialog, "Local mod library", str(exc))
-                return
-            choices.clear()
-            rows[:] = loaded
-            with QSignalBlocker(collection), QSignalBlocker(card_filter):
-                collection.clear()
-                collection.addItem("All collections", None)
-                collection.addItem("No collection", "")
-                for group in sorted({r["collection"] for r in rows if r["valid"] and r["collection"]}, key=str.casefold):
-                    collection.addItem(group, group)
-                card_filter.clear()
-                card_filter.addItem("All cards", None)
-                for group in L.card_groups(rows):
-                    label = (self.db.name(group["id"]) if self.db else None) or group["label"]
-                    card_filter.addItem(f'P{group["id"]} · {label} ({len(group["editions"])} saved)', group["id"])
-            refresh_categories()
-            for row in rows:
-                item = QListWidgetItem(row["display"])
-                item.setData(Qt.UserRole, str(row["path"]) if row["valid"] else None)
-                choices.addItem(item)
-        populate()
-        action = [None]
-        def choose(value):
-            action[0] = value
-            dialog.accept()
-        go = _btn("Activate selected", lambda: choose("quick"), "Primary")
-        review = _btn("Review / activate…", lambda: choose("activate"))
-        hint = QLabel("Select a card to see only its saved editions, with your titles and manual categories. Close Master Duel before activating. A multi-card pack switches all its cards; unsaved displaced files are not backed up.")
-        hint.setWordWrap(True)
-        layout.addWidget(hint)
-        verify = _btn("Verify installed", lambda: choose("verify"))
-        edit = _btn("Rename / classify…", lambda: choose("edit"))
-        export = _btn("Export saved ZIP…", lambda: choose("export"))
-        preview = _btn("Preview saved…", lambda: choose("preview"))
-        delete = _btn("Delete saved…", lambda: choose("delete"), "Danger")
-        singles = (review, verify, edit, preview)
-        def selected_rows():
-            return [rows[choices.row(item)] for item in choices.selectedItems()
-                    if not item.isHidden() and item.data(Qt.UserRole)]
-        def selection(*_):
-            picked = selected_rows()
-            for button in singles:
-                button.setEnabled(len(picked) == 1)
-            go.setEnabled(len(picked) == 1 and not picked[0]["legacy"])
-            export.setEnabled(1 <= len(picked) <= 64)
-            delete.setEnabled(len(picked) == 1 and not picked[0]["legacy"])
-            total = sum(r.get("size", 0) for r in rows)
-            size = sum(r.get("size", 0) for r in picked)
-            storage.setText(f"{len(picked)} selected · {size / 1024**2:,.1f} MiB | Listed readable archives: {total / 1024**2:,.1f} MiB (archive bytes)")
-        def filter_list(*_):
-            for i, row in enumerate(rows):
-                item = choices.item(i)
-                item.setHidden(search.text().casefold().strip() not in item.text().casefold() or
-                               (category.currentIndex() != 0 and row.get("category") != category.currentText()) or
-                               (collection.currentIndex() != 0 and row.get("collection") != collection.currentData()) or
-                               (card_filter.currentIndex() != 0 and card_filter.currentData() not in {c["id"] for c in row.get("cards", [])}))
-                if item.isHidden():
-                    item.setSelected(False)
-            selection()
-        search.textChanged.connect(filter_list)
-        category.currentIndexChanged.connect(filter_list)
-        collection.currentIndexChanged.connect(filter_list)
-        def card_changed(*_):
-            refresh_categories()
-            filter_list()
-        card_filter.currentIndexChanged.connect(card_changed)
-        choices.itemSelectionChanged.connect(selection)
-        def reload_legacy(*_):
-            populate()
-            filter_list()
-        legacy.toggled.connect(reload_legacy)
-        selection()
-        layout.addWidget(_row(preview, verify, edit, export))
-        layout.addWidget(_row(delete, review, _btn("Close", dialog.reject), go))
-        if dialog.exec() != QDialog.Accepted:
-            return
-        picked = selected_rows()
-        if not picked or (action[0] != "export" and len(picked) != 1):
+        if not self.need_game() or self._busy or not picked:
             return
         row = picked[0]
         path = str(row["path"])
-        if action[0] == "quick":
+        if action == "quick":
             def activated(result):
                 if result["dry_run"]:
                     message = "Dry run verified — no animation changed."
@@ -1057,37 +940,53 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
                     message = f'{row["title"]} is active. {result["imported"]} applied; {result["already_registered"]} already active. You can now launch Master Duel.'
                 QMessageBox.information(self, "Activate saved edition", message)
             self.run(L.activate_saved, path, done=activated)
-        elif action[0] == "activate":
+        elif action == "activate":
             self.on_private_import(path)
-        elif action[0] == "preview":
+        elif action == "preview":
             from vh_engine.ops import cutin as C
             from vh_engine.gui.video_preview import InstalledPreviewDialog
             cards = row["cards"]
             labels = [f'P{c["id"]} — {c["label"]}' for c in cards]
-            chosen, ok = QInputDialog.getItem(self, "Preview saved animation", "Card:", labels, 0, False)
-            if not ok:
-                return
+            card = next((c for c in cards if c["id"] == selected_card), None)
+            if card is None and len(cards) == 1:
+                card = cards[0]
+            if card is None:
+                chosen, ok = QInputDialog.getItem(self, "Preview saved animation", "Card:", labels, 0, False)
+                if not ok:
+                    return
+                card = cards[labels.index(chosen)]
             quality, ok = QInputDialog.getItem(self, "Preview quality", "Quality:", [C.HD, C.SD], 0, False)
             if not ok:
                 return
             def viewed(result):
                 InstalledPreviewDialog(self, result, row["title"]).exec()
-            self.run(L.preview_saved, path, cards[labels.index(chosen)]["id"], quality, done=viewed)
-        elif action[0] == "verify":
+            self.run(L.preview_saved, path, card["id"], quality, done=viewed)
+        elif action == "verify":
             def verified(result):
                 QMessageBox.information(self, "Installed variant", "\n".join(f'P{r["card"]} {r["label"]}: {r["status"]}' for r in result))
             self.run(L.installed_status, path, done=verified)
-        elif action[0] == "edit":
-            title, ok = QInputDialog.getText(self, "Rename variant", "Local display name:", text=row["title"])
-            if not ok:
-                return
-            tag, ok = QInputDialog.getItem(self, "Classify variant", "Category:", list(L.CATEGORIES), L.CATEGORIES.index(row["category"]), False)
-            if not ok:
-                return
-            group, ok = QInputDialog.getText(self, "Collection", "Local collection name (empty = no collection):", text=row["collection"])
-            if ok:
-                self.run(L.edit, path, title, tag, group)
-        elif action[0] == "delete":
+        elif action == "edit":
+            dialog = QDialog(self)
+            dialog.setWindowTitle("Edit saved edition")
+            dialog.resize(470, 230)
+            body = QVBoxLayout(dialog)
+            form = QFormLayout()
+            title = QLineEdit(row["title"])
+            title.setMaxLength(100)
+            tag = QComboBox()
+            tag.addItems(list(L.CATEGORIES))
+            tag.setCurrentText(row["category"])
+            group = QLineEdit(row["collection"])
+            group.setMaxLength(100)
+            form.addRow("Edition title", title)
+            form.addRow("My category", tag)
+            form.addRow("Collection", group)
+            body.addLayout(form)
+            body.addWidget(_heading("Only these local details change; your animation is not rebuilt."))
+            body.addWidget(_row(_btn("Cancel", dialog.reject), 1, _btn("Save details", dialog.accept, "Primary")))
+            if dialog.exec() == QDialog.Accepted:
+                self.run(L.edit, path, title.text(), tag.currentText(), group.text())
+        elif action == "delete":
             try:
                 token = L.delete_token(self.ctx.journal, path)
             except (VHError, OSError) as exc:
@@ -1097,7 +996,7 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
                 def deleted(result):
                     QMessageBox.information(self, "Delete saved variant", "Saved edition deleted." if result else "Dry run — nothing deleted.")
                 self.run(L.delete_saved, path, token, done=deleted)
-        elif action[0] == "export":
+        elif action == "export":
             name, ok = QInputDialog.getText(self, "Export saved variant", "Public ZIP name (choose what recipients will see):", text="VCVH - Animation")
             if not ok:
                 return
@@ -1497,6 +1396,8 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
                     self._fill_donors(runfx.list_effects(game))
             elif page is self.t_hist:
                 fill_table(self.hist, history_rows(journal.load(), self.db), _cell, _autosize)
+            elif page is self.t_mods:
+                self._browse_mod_library()
         except VHError as exc:
             log.error('%s', exc)
 

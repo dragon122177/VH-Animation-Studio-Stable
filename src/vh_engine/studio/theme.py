@@ -6,7 +6,7 @@ WORKSPACES = (
     ('Catalog', 'Find cards by name or ID and open them in the correct editor.'),
     ('Effects', 'Build activation effects, adjust framing, and replace sound.'),
     ('Synchronization', 'Check local asset integrity and rebuild from saved sources.'),
-    ('Mods', 'Package selected replacements into a single installable ZIP.'),
+    ('Mods', 'Browse your saved editions, switch animations and export mods.'),
     ('History', 'Review recorded operations and the location of local backups.'),
 )
 
@@ -66,6 +66,13 @@ QListWidget#Navigation::item { color: #b7c6d9; border: 1px solid transparent; bo
 QListWidget#Navigation::item:selected { background: #343f62; border: 1px solid #667bb6; color: #d9ebff; font-weight: 700; }
 QListWidget#Navigation::item:hover:!selected { background: #202e3f; }
 QListWidget::item { padding: 5px; }
+QListWidget#ModCardRail { padding: 4px; outline: none; }
+QListWidget#ModCardRail::item { padding: 7px; border: 1px solid transparent; border-radius: 7px; }
+QListWidget#ModCardRail::item:selected { background: #303e5f; border-color: #778ac6; color: #eff4ff; }
+QListWidget#ModCardRail::item:hover:!selected { background: #202e3f; }
+QTableWidget#ModEditions { alternate-background-color: #172334; }
+QTableWidget#ModEditions::item { padding: 7px; }
+QTableWidget#ModEditions::item:selected { background: #35496a; color: #f0f5ff; }
 QTableWidget { gridline-color: #263445; alternate-background-color: #15202d; }
 QHeaderView::section { background: #223043; color: #b9cce0; border: none; border-bottom: 1px solid #36495e; padding: 8px 6px; font-weight: 600; }
 QTableCornerButton::section { background: #223043; border: none; }
