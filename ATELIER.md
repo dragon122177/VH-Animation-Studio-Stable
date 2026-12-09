@@ -1,6 +1,6 @@
-# Atelier — local library candidate
+# Atelier — local library
 
-This development branch is not a stable channel release. The stable version and update manifest remain unchanged.
+Atelier features are prepared for version 1.4.0. See CHANGELOG.md for the release scope and outstanding real-game validation.
 
 - New data roots default to `data/` beside VH. Existing explicit or legacy data locations remain selected until a verified offline migration; never hide previous journals.
 - Save named private native-animation archives in the selected profile's `mod-library/`; browse these; legacy `private-versions/` are hidden unless explicitly requested. Activation uses the existing review and transaction engine. Invalid archives remain untouched.

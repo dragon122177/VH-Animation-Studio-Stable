@@ -65,3 +65,7 @@ def pytest_sessionfinish(session, exitstatus):
         if reporter:
             reporter.write_line("Engine isolation violated: " + ", ".join(loaded), red=True)
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "qt_runtime: tests that instantiate QApplication and real widgets")
