@@ -273,6 +273,20 @@ def report(root=ROOT):
             rows.append((name,tree_size(path),str(path)))
         except OSError:
             rows.append((name,None,str(path)))
+    home = history_home()
+    # These are breakdowns of the protected personal data total, not additional
+    # storage. Only recognized profile folders and ordinary files are read.
+    for profile in children(home):
+        if not plain(profile, "dir") or not plain(profile / "journal.json", "file"):
+            continue
+        for label, sub in (("Saved mods", "mod-library"), ("Previous variants", "private-versions"),
+                           ("Original backups", "backups"), ("Source media", "library"),
+                           ("Import recovery", "import-recovery")):
+            path = profile / sub
+            try:
+                rows.append((f"  {profile.name} / {label} (included above)", tree_size(path), str(path)))
+            except OSError:
+                rows.append((f"  {profile.name} / {label} (included above)", None, str(path)))
     legacy=0
     try:
         for p in children(Path(tempfile.gettempdir())):

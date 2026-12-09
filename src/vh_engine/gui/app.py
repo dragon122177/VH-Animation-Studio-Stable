@@ -333,7 +333,11 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
             for name,size,path in storage.report():
                 value="Unavailable" if size is None else f"{size/1024**2:,.1f} MiB"
                 lines.append(f"{name}: {value}\n{path}")
-            details.setPlainText("\n\n".join(lines)+"\n\nShared external model caches are not included. Unknown older update backups and legacy temporary folders are retained.")
+            from vh_engine.installation.settings import history_home
+            home = history_home().resolve()
+            inside = home.is_relative_to(storage.ROOT.resolve())
+            location = "Portable data inside VH." if inside else "Existing external data retained. Do not change the data path until a verified migration is complete."
+            details.setPlainText(location+"\n\n"+"\n\n".join(lines)+"\n\nShared external model caches are not included. Unknown older update backups and legacy temporary folders are retained.")
         def cleanup():
             if not self._confirm("Discard the current preview cache and expired, unlocked VH temporary files? The next build may process the source again. Personal data is unaffected."):
                 return
@@ -887,14 +891,55 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
         private_body.addWidget(_btn("Export Private VH Archive…", lambda: self.on_mod_export(private=True), "Primary"))
         private_body.addWidget(_btn("Import Private VH Archive…", self.on_private_import))
         layout.addWidget(private)
+        library = QGroupBox("Local mod library")
+        library_body = QVBoxLayout(library)
+        library_note = QLabel("Keep named animation editions inside VH data. Browse saved versions and recover automatically preserved previous variants without searching for ZIPs.")
+        library_note.setWordWrap(True)
+        library_body.addWidget(library_note)
+        library_body.addWidget(_btn("Save installed animations to library…", lambda: self.on_mod_export(private=True, library=True), "Primary"))
+        library_body.addWidget(_btn("Browse saved variants…", self._browse_mod_library))
+        library_body.addWidget(_btn("Storage & cache…", self._storage))
+        layout.addWidget(library)
         layout.addStretch(1)
         return w
 
-    def on_private_import(self):
+    def _browse_mod_library(self):
+        from vh_engine.ops import mod_library as L
+        if not self.need_game() or self._busy:
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle("VH — Local mod library")
+        dialog.resize(720, 480)
+        layout = QVBoxLayout(dialog)
+        search = QLineEdit()
+        search.setPlaceholderText("Search saved mod name, card ID or variant…")
+        layout.addWidget(search)
+        choices = QListWidget()
+        layout.addWidget(choices, 1)
+        for row in L.entries(self.ctx.journal):
+            item = QListWidgetItem(row["display"])
+            item.setData(Qt.UserRole, str(row["path"]) if row["valid"] else None)
+            choices.addItem(item)
+        def filter_list(value):
+            for i in range(choices.count()):
+                item = choices.item(i)
+                item.setHidden(value.casefold().strip() not in item.text().casefold())
+        search.textChanged.connect(filter_list)
+        go = _btn("Review / activate variant…", dialog.accept, "Primary")
+        go.setEnabled(False)
+        choices.currentItemChanged.connect(lambda item, _: go.setEnabled(bool(item and item.data(Qt.UserRole))))
+        layout.addWidget(_row(_btn("Close", dialog.reject), go))
+        if dialog.exec() == QDialog.Accepted and choices.currentItem():
+            path = choices.currentItem().data(Qt.UserRole)
+            if path:
+                self.on_private_import(path)
+
+    def on_private_import(self, path=None):
         from vh_engine.ops import private_archive as P
         if not self.need_game():
             return
-        path, _ = QFileDialog.getOpenFileName(self, "Import your private archive", "", "VH private archive (*.vhmod.zip)")
+        if path is None:
+            path, _ = QFileDialog.getOpenFileName(self, "Import your private archive", "", "VH private archive (*.vhmod.zip)")
         if not path:
             return
         def complete(result):
@@ -949,7 +994,7 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
                 QTimer.singleShot(0,lambda:self.run(P.import_private,path,approval=review["token"],done=complete))
         self.run(P.inspect_private,path,done=reviewed)
 
-    def on_mod_export(self, private=False):
+    def on_mod_export(self, private=False, library=False):
         from vh_engine.ops import mod_export as E
         if not self.need_game():
             return
@@ -1047,7 +1092,18 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
         v.addWidget(_row(_btn("Cancel", dialog.reject), _btn("Export ZIP…", accept, "Primary")))
         if dialog.exec() != QDialog.Accepted:
             return
-        folder = QFileDialog.getExistingDirectory(self, "Save installable mod ZIP to")
+        if library:
+            from vh_engine.ops import mod_library as L
+            try:
+                folder = str(L.destination(self.ctx.journal, create=not self.ctx.dry_run))
+            except (VHError, OSError) as exc:
+                QMessageBox.warning(self, "Local mod library", str(exc))
+                return
+            if self.ctx.dry_run and not os.path.isdir(folder):
+                QMessageBox.information(self, "Dry run", "No library folder created. Disable dry run to save a variant.")
+                return
+        else:
+            folder = QFileDialog.getExistingDirectory(self, "Save installable mod ZIP to")
         if folder:
             def complete(path):
                 if path is not None:
