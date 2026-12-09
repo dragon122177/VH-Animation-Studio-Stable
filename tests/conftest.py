@@ -36,3 +36,14 @@ def qt_app():
     QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
     app.processEvents()
     QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+
+
+def pytest_collection_modifyitems(items):
+    """Partition by actual QApplication fixture dependency, including indirect use.
+
+    Both complementary marker selections run in CI. A normal pytest invocation
+    still executes the complete suite.
+    """
+    for item in items:
+        if "qt_app" in getattr(item, "fixturenames", ()):
+            item.add_marker(pytest.mark.qt_runtime)

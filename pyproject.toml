@@ -37,3 +37,6 @@ namespaces = false
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+markers = [
+    "qt_runtime: tests that instantiate QApplication and real widgets",
+]
