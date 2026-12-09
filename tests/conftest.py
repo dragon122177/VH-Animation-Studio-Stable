@@ -47,3 +47,21 @@ def pytest_collection_modifyitems(items):
     for item in items:
         if "qt_app" in getattr(item, "fixturenames", ()):
             item.add_marker(pytest.mark.qt_runtime)
+
+
+def pytest_addoption(parser):
+    parser.addoption("--vh-headless-engine", action="store_true",
+                     help="Require the engine regression process to stay free of native Qt modules.")
+
+
+def pytest_sessionfinish(session, exitstatus):
+    if not session.config.getoption("--vh-headless-engine"):
+        return
+    loaded = sorted(name for name in sys.modules
+                    if name == "PySide6" or name.startswith("PySide6.") or
+                    name == "shiboken6" or name.startswith("shiboken6."))
+    if loaded:
+        reporter = session.config.pluginmanager.get_plugin("terminalreporter")
+        if reporter:
+            reporter.write_line("Engine isolation violated: " + ", ".join(loaded), red=True)
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED

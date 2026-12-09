@@ -34,7 +34,7 @@ jobs:
       - name: Engine and non-widget regression suite
         shell: pwsh
         run: |
-          python -X faulthandler -u -m pytest -q -m "not qt_runtime" --junitxml=pytest-engine.xml
+          python -X faulthandler -u -m pytest -q --strict-markers -m "not qt_runtime" --vh-headless-engine --junitxml=pytest-engine.xml
           $code = $LASTEXITCODE
           Write-Host "Engine Python process exit code: $code"
           exit $code
@@ -42,7 +42,7 @@ jobs:
         if: ${{ !cancelled() && steps.compile.conclusion == 'success' }}
         shell: pwsh
         run: |
-          python -X faulthandler -u -m pytest -q -m qt_runtime --junitxml=pytest-qt.xml
+          python -X faulthandler -u -m pytest -q --strict-markers -m qt_runtime --junitxml=pytest-qt.xml
           $code = $LASTEXITCODE
           Write-Host "Qt Python process exit code: $code"
           exit $code
