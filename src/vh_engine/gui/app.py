@@ -40,7 +40,7 @@ JOB_TITLES = {
     "private_archive.inspect_private": "Review private archive",
     "private_archive.export_private": "Export private VH archive", "private_archive.import_private": "Import private VH archive",
     "mod_library.save": "Save to local mod library",
-    "mod_library.export_saved": "Export saved variant", "mod_library.installed_status": "Verify installed variant", "mod_library.edit": "Edit variant metadata",
+    "mod_library.export_saved": "Export saved variant", "mod_library.installed_status": "Verify installed variant", "mod_library.edit": "Edit variant metadata", "mod_library.preview_saved": "Preview saved animation",
     "mod_export.export_mod": "Export installable mod ZIP", "tx.resync": "Restore registrations", "autosync.rebuild": "Rebuild animation", "autosync.link_source": "Save animation source", "tx.undo_ids": "Undo",
     "spine.port_card": "Importing a Spine cut-in", "spine.port_all": "Importing every Spine cut-in",
     "spine.check_all": "Checking Spine cut-ins",
@@ -78,7 +78,7 @@ JOB_TITLES["app._switch_and_inject"] = "Replacing an effect sound"
 
 HEAVY = {"cutin_flip.apply", "runfx_flip.apply", "runfx_flip.set_framing", "app._switch_and_inject",
          "cutin.reskin_import", "cutin.reskin_export", "sound.inject",
-         "installed_preview.sequence", "spine.port_card", "spine.port_all", "spine.check_all", "autosync.rebuild", "mod_export.export_mod", "private_archive.export_private", "private_archive.import_private", "private_archive.inspect_private", "mod_library.save", "mod_library.export_saved", "mod_library.installed_status"}
+         "installed_preview.sequence", "spine.port_card", "spine.port_all", "spine.check_all", "autosync.rebuild", "mod_export.export_mod", "private_archive.export_private", "private_archive.import_private", "private_archive.inspect_private", "mod_library.save", "mod_library.export_saved", "mod_library.installed_status", "mod_library.preview_saved"}
 
 
 def _job_key(fn):
@@ -932,7 +932,7 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
             return
         dialog = QDialog(self)
         dialog.setWindowTitle("VH — Local mod library")
-        dialog.resize(820, 510)
+        dialog.resize(820, 550)
         layout = QVBoxLayout(dialog)
         search = QLineEdit()
         search.setPlaceholderText("Search name, card ID or category…")
@@ -967,7 +967,8 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
         verify = _btn("Verify installed", lambda: choose("verify"))
         edit = _btn("Rename / classify…", lambda: choose("edit"))
         export = _btn("Export saved ZIP…", lambda: choose("export"))
-        buttons = (go, verify, edit, export)
+        preview = _btn("Preview saved…", lambda: choose("preview"))
+        buttons = (go, verify, edit, export, preview)
         def selection(item, _=None):
             for button in buttons:
                 button.setEnabled(bool(item and not item.isHidden() and item.data(Qt.UserRole)))
@@ -987,7 +988,7 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
             filter_list()
         legacy.toggled.connect(reload_legacy)
         selection(None)
-        layout.addWidget(_row(verify, edit, export))
+        layout.addWidget(_row(preview, verify, edit, export))
         layout.addWidget(_row(_btn("Close", dialog.reject), go))
         if dialog.exec() != QDialog.Accepted or not choices.currentItem():
             return
@@ -997,6 +998,20 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
             return
         if action[0] == "activate":
             self.on_private_import(path)
+        elif action[0] == "preview":
+            from vh_engine.ops import cutin as C
+            from vh_engine.gui.video_preview import InstalledPreviewDialog
+            cards = row["cards"]
+            labels = [f'P{c["id"]} — {c["label"]}' for c in cards]
+            chosen, ok = QInputDialog.getItem(self, "Preview saved animation", "Card:", labels, 0, False)
+            if not ok:
+                return
+            quality, ok = QInputDialog.getItem(self, "Preview quality", "Quality:", [C.HD, C.SD], 0, False)
+            if not ok:
+                return
+            def viewed(result):
+                InstalledPreviewDialog(self, result, row["title"]).exec()
+            self.run(L.preview_saved, path, cards[labels.index(chosen)]["id"], quality, done=viewed)
         elif action[0] == "verify":
             def verified(result):
                 QMessageBox.information(self, "Installed variant", "\n".join(f'P{r["card"]} {r["label"]}: {r["status"]}' for r in result))

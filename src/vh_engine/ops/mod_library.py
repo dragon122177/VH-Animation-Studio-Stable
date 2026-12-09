@@ -49,7 +49,8 @@ def entries(journal, include_legacy=False):
                     category = meta.get("category", "Unclassified")
                     cards = ", ".join(f'P{r.card} {str(labels.get(str(r.card), ""))[:120]}' for r in records)
                     result.append({"path": path, "valid": True,
-                                   "display": f"{title[:100]} | {category} | {label} | {cards}", "title": title, "category": category})
+                                   "display": f"{title[:100]} | {category} | {label} | {cards}", "title": title, "category": category,
+                                   "cards": [{"id": r.card, "label": str(labels.get(str(r.card), r.card))} for r in records]})
             except (VHError, OSError, ValueError, TypeError, KeyError, BadZipFile, RuntimeError):
                 result.append({"path": path, "valid": False,
                                "display": f"{path.name} | Unreadable — retained"})
@@ -201,3 +202,45 @@ def export_saved(ctx, archive, out, name, message=None, include_manifest=False):
             tmp.unlink(missing_ok=True)
         if reserved:
             dst.unlink(missing_ok=True)
+
+
+def preview_saved(ctx, archive, card, quality="HighEnd_HD"):
+    """Read verified archived bundles through the existing preview decoder.
+
+    No game reads, extraction folders, thumbnails or saved preview cache.
+    Only the requested animation is decoded; original and recipe bytes are
+    not needed for playback.
+    """
+    from vh_engine.core.crc import get_crc
+    from vh_engine.ops import cutin as C
+    from vh_engine.ops.video.installed_preview import sequence_from_reader
+    if quality not in C.QUALITIES:
+        raise VHError("Unknown animation quality.")
+    path = _member(ctx.journal, archive)
+    with ZipFile(path) as z:
+        records, _, files = P._load(z)
+        record = next((r for r in records if r.card == int(card)), None)
+        if record is None:
+            raise VHError("Card is not in the selected archive.")
+        mapping = {}
+        for logical in record.meta["original_hashes"]:
+            h = get_crc(logical)
+            mapping[logical] = "current/"+h[:2]+"/"+h
+        def read(logical):
+            if logical not in mapping:
+                raise VHError("Missing archived animation resource: "+logical)
+            member = mapping[logical]
+            entry = files[member]
+            # Bound single-bundle allocation before UnityPy decoding.
+            if entry["size"] > 1024**3:
+                raise VHError("Bundle too large for in-memory preview.")
+            data = z.read(member)
+            rel = member[len("current/"):]
+            if (len(data) != entry["size"] or hashlib.sha256(data).hexdigest() != entry["sha256"] or
+                    hashlib.sha1(data).hexdigest()[:16] != record.meta["sha"][rel]):
+                raise VHError("Archive checksum mismatch: "+member)
+            return data
+        result = sequence_from_reader(int(card), quality, mapping, read)
+        result["source"] = "archive"
+        result["note"] = "Saved archive preview. No game files changed. "+(result.get("note") or "Unity camera, shaders and bone motion are not simulated.")
+        return result

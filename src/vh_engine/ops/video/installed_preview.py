@@ -167,12 +167,9 @@ def decode_installed(atlas_text,doc,clip,load_page,*,allow_native=False,native_d
 
 def sequence(ctx,card,quality="HighEnd_HD",allow_native=False):
     """Read live game bundles, never source recipes, journals or game writes."""
-    import UnityPy
     from vh_engine.core.catalog import Catalog
     from vh_engine.core.gate import CutinGate
     from vh_engine.ops import cutin as C
-    from vh_engine.formats.timeline import animation_name
-    from vh_engine.spine.bundle_reader import text_asset
 
     card=int(card)
     if quality not in C.QUALITIES:
@@ -180,13 +177,7 @@ def sequence(ctx,card,quality="HighEnd_HD",allow_native=False):
     if card not in CutinGate(ctx.game).mrks():
         raise VHError(f"P{card}: no active animation registration. Select a card with an active cut-in in Catalog. No game files changed.")
     catalog=Catalog(ctx.game)
-    prefix=f"{C.base(card)}/{quality}/"
     closure=C.closure(catalog,card)
-    atlases=[p for p in closure if p.startswith(prefix) and p.endswith(f"/P{card}.atlas")]
-    if len(atlases)!=1:
-        raise VHError(f"P{card}: cannot identify a unique installed {quality} atlas.")
-    atlas=atlases[0]
-    folder=atlas.rsplit("/",1)[0]
     observed={}
     def read(logical):
         if logical not in closure:
@@ -203,6 +194,26 @@ def sequence(ctx,card,quality="HighEnd_HD",allow_native=False):
             raise VHError("Resource changed while being read. Retry.")
         observed[path]=expected
         return data
+    result=sequence_from_reader(card,quality,closure,read,allow_native=allow_native)
+    if any(fingerprint(path)!=digest for path,digest in observed.items()):
+        raise VHError("Installed resources changed during preview. Retry.")
+    return result
+
+
+def sequence_from_reader(card,quality,closure,read,allow_native=False):
+    """Shared decoder for live and archived animation resources."""
+    import UnityPy
+    from vh_engine.ops import cutin as C
+    from vh_engine.formats.timeline import animation_name
+    from vh_engine.spine.bundle_reader import text_asset
+    if quality not in C.QUALITIES:
+        raise VHError("Unknown animation quality.")
+    prefix=f"{C.base(card)}/{quality}/"
+    atlases=[p for p in closure if p.startswith(prefix) and p.endswith(f"/P{card}.atlas")]
+    if len(atlases)!=1:
+        raise VHError(f"P{card}: cannot identify a unique {quality} atlas.")
+    atlas=atlases[0]
+    folder=atlas.rsplit("/",1)[0]
     def text(logical):
         objs=[obj for obj in UnityPy.load(read(logical)).objects if obj.type.name=="TextAsset"]
         if len(objs)!=1:
@@ -233,7 +244,5 @@ def sequence(ctx,card,quality="HighEnd_HD",allow_native=False):
         return isolated(pages,doc,clip,lambda page:read(folder+"/"+page[:-4]))
     frames,times,dimensions,has_motion,mode,note,page_names=decode_installed(
         atlas_text,doc,clip,load_page,allow_native=allow_native,native_decode=isolated_native)
-    if any(fingerprint(path)!=digest for path,digest in observed.items()):
-        raise VHError("Installed resources changed during preview. Retry.")
     return {"frames":frames,"times":times,"dimensions":dimensions,"quality":quality,
             "card":card,"clip":clip,"has_motion":has_motion,"mode":mode,"note":note,"page_names":page_names}

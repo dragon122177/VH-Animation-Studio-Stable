@@ -249,3 +249,45 @@ def test_switch_discards_unsaved_edition(state):
     (legacy/"old.vhmod.zip").write_bytes(saved.read_bytes())
     assert len(L.entries(ctx.journal)) == 1
     assert len(L.entries(ctx.journal,include_legacy=True)) == 2
+
+
+@pytest.mark.parametrize("quality", ["HighEnd_HD", "SD"])
+def test_saved_preview_reads_archive_without_writes(state, monkeypatch, quality):
+    from vh_engine.ops import mod_library as L
+    from vh_engine.ops.video import installed_preview
+    ctx, r, path, src, out = state
+    archive = L.save(ctx, [r.id], "Saved")
+    restore(ctx, [r])
+    before = {p.relative_to(out): p.read_bytes() for p in out.rglob("*") if p.is_file()}
+    def decoder(card, q, closure, read):
+        assert card == r.card and q == quality
+        assert read(next(iter(closure))) == b"modified"
+        return {"note": "test"}
+    monkeypatch.setattr(installed_preview, "sequence_from_reader", decoder)
+    # A preview only needs the selected journal, not a game object.
+    result = L.preview_saved(SimpleNamespace(journal=ctx.journal), archive, r.card, quality)
+    assert result["source"] == "archive"
+    assert {p.relative_to(out): p.read_bytes() for p in out.rglob("*") if p.is_file()} == before
+    assert path.read_bytes() == b"original"
+
+
+def test_saved_preview_refuses_corruption(state, monkeypatch):
+    from vh_engine.ops import mod_library as L
+    from vh_engine.ops.video import installed_preview
+    ctx, r, path, src, out = state
+    archive = L.save(ctx, [r.id], "Saved")
+    with ZipFile(archive) as z:
+        contents = {n: z.read(n) for n in z.namelist()}
+    contents["current/"+next(iter(r.modified))] = b"tampered"
+    with ZipFile(archive, "w") as z:
+        for key, value in contents.items():
+            z.writestr(key, value)
+    def decoder(card, quality, closure, read):
+        read(next(iter(closure)))
+        pytest.fail("Corrupt bytes passed the reader")
+    monkeypatch.setattr(installed_preview, "sequence_from_reader", decoder)
+    with pytest.raises(VHError, match="checksum"):
+        L.preview_saved(ctx, archive, r.card)
+    assert path.read_bytes() == b"modified"
+    with pytest.raises(VHError, match="Card is not"):
+        L.preview_saved(ctx, archive, 99999)

@@ -695,10 +695,11 @@ class PreviewDialog(QDialog):
 
 
 class InstalledPreviewDialog(QDialog):
-    """Play decoded live atlas frames; a diagnostic preview, not the Unity scene."""
+    """Play decoded live or archived atlas frames; not the Unity scene."""
     def __init__(self,parent,result,title,allow_select=False):
         super().__init__(parent)
-        self.setWindowTitle("VH · Catalog / installed preview — "+title)
+        origin = "Saved animation preview" if result.get("source") == "archive" else "Catalog / installed preview"
+        self.setWindowTitle("VH · "+origin+" — "+title)
         self.resize(650,660)
         self.frames=result["frames"]
         self.times=result["times"]
