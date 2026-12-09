@@ -914,7 +914,7 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
         layout.addWidget(private)
         library = QGroupBox("Local mod library")
         library_body = QVBoxLayout(library)
-        library_note = QLabel("Keep named animation editions inside VH data. Browse saved versions and recover automatically preserved previous variants without searching for ZIPs.")
+        library_note = QLabel("Save named animation editions only when requested. Switching does not save the displaced edition. Older recovery archives are separate.")
         library_note.setWordWrap(True)
         library_body.addWidget(library_note)
         library_body.addWidget(_btn("Save installed animations to library…", lambda: self.on_mod_export(private=True, library=True), "Primary"))
@@ -940,17 +940,25 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
         category = QComboBox()
         category.addItems(["All categories", *L.CATEGORIES])
         layout.addWidget(category)
+        legacy = QCheckBox("Show legacy automatic recovery archives")
+        legacy.setChecked(False)
+        layout.addWidget(legacy)
         choices = QListWidget()
         layout.addWidget(choices, 1)
-        try:
-            rows = L.entries(self.ctx.journal)
-        except (VHError, OSError) as exc:
-            QMessageBox.warning(self, "Local mod library", str(exc))
-            return
-        for row in rows:
-            item = QListWidgetItem(row["display"])
-            item.setData(Qt.UserRole, str(row["path"]) if row["valid"] else None)
-            choices.addItem(item)
+        rows = []
+        def populate():
+            try:
+                loaded = L.entries(self.ctx.journal, include_legacy=legacy.isChecked())
+            except (VHError, OSError) as exc:
+                QMessageBox.warning(dialog, "Local mod library", str(exc))
+                return
+            choices.clear()
+            rows[:] = loaded
+            for row in rows:
+                item = QListWidgetItem(row["display"])
+                item.setData(Qt.UserRole, str(row["path"]) if row["valid"] else None)
+                choices.addItem(item)
+        populate()
         action = [None]
         def choose(value):
             action[0] = value
@@ -974,6 +982,10 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
         search.textChanged.connect(filter_list)
         category.currentIndexChanged.connect(filter_list)
         choices.currentItemChanged.connect(selection)
+        def reload_legacy(*_):
+            populate()
+            filter_list()
+        legacy.toggled.connect(reload_legacy)
         selection(None)
         layout.addWidget(_row(verify, edit, export))
         layout.addWidget(_row(_btn("Close", dialog.reject), go))
@@ -1019,10 +1031,7 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
             text = ("Dry run verified. " if result["dry_run"] else "Import complete. ") + (
                 f'{result["imported"]} imported; {result["replaced"]} prior records replaced; '
                 f'{result["already_registered"]} already registered. Unrelated history preserved.')
-            if result.get("recovery"):
-                text += "\n\nPrevious live files and records saved to:\n" + result["recovery"]
-            if result.get("previous_archives"):
-                text += "\n\nPrevious registered versions (importable):\n" + "\n".join(result["previous_archives"])
+            text += "\n\nNo displaced edition was saved. Previously saved library files and original backups are unchanged."
             QMessageBox.information(self,"Private archive",text)
         def reviewed(review):
             dialog=QDialog(self)
@@ -1051,11 +1060,11 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
             details.setPlainText("\n".join(lines))
             layout.addWidget(details,1)
             risky=any(r["action"]=="replace_unregistered" for r in review["rows"])
-            warning=QLabel("Unknown resources may be from another mod or game update. Their current bytes will be backed up separately; the archive originals may not match this game version. Only continue if you trust the archive and accept that the game may need repair." if risky else
-                           "Registered replacements preserve the previous record and files. Matching unregistered animations can recover their history. No unrelated records will be removed.")
+            warning=QLabel("Unknown resources may be from another mod or game update. They will be overwritten without a permanent backup; archive originals may not match this game version. Only continue if you accept losing those files and the risk of needing game repair." if risky else
+                           "Replacing an edition discards the currently installed custom files unless you have explicitly saved them. Original backups and unrelated records are preserved. Cancel and Save to library first if you want to keep this edition.")
             warning.setWordWrap(True)
             layout.addWidget(warning)
-            consent=QCheckBox("I understand the listed replacements and want to proceed")
+            consent=QCheckBox("I understand unsaved custom versions will not be backed up")
             consent.setToolTip("Confirm only after reviewing archive conflicts, replacements and backup warnings.")
             layout.addWidget(consent)
             go=_btn("Yes, import / replace",dialog.accept,"Primary")

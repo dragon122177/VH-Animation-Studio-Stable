@@ -90,7 +90,7 @@ def test_public_archive_rejected(state):
         P.import_private(ctx,archive)
 
 
-def test_unknown_unregistered_explicit_recovery(state):
+def test_unknown_unregistered_explicit_discard(state):
     ctx,r,path,src,out=state
     archive=P.export_private(ctx,[r.id],out,"SFW")
     restore(ctx,[r])
@@ -101,8 +101,9 @@ def test_unknown_unregistered_explicit_recovery(state):
         P.import_private(ctx,archive)
     result=P.import_private(ctx,archive,approval=review["token"])
     assert path.read_bytes()==b"modified"
-    rel=next(iter(r.modified))
-    assert (Path(result["recovery"])/f"P{r.card}"/"0000"/rel).read_bytes()==b"unknown test version"
+    assert result["recovery"] is None
+    assert not (ctx.journal.folder/"import-recovery").exists()
+    assert not list(ctx.journal.folder.glob("vh-crash-tx-*"))
     assert ctx.journal.load()[0].id==r.id
 
 
@@ -130,13 +131,19 @@ def test_registered_swap_and_swap_back(state):
     backup.write_bytes(b"original")
     path.write_bytes(b"NSFW variant")
     ctx.journal.commit(other)
+    # User explicitly saves the second edition before switching.
+    from vh_engine.ops import mod_library as L
+    previous=L.save(ctx,[other.id],"Second edition")
     review=P.inspect_private(ctx,sfw)
     assert review["rows"][0]["action"]=="replace_registered"
     assert review["rows"][0]["existing"]=="NSFW"
     result=P.import_private(ctx,sfw,approval=review["token"])
     assert result["replaced"]==1 and path.read_bytes()==b"modified"
     assert [x.id for x in ctx.journal.load()]==[r.id]
-    previous=result["previous_archives"][0]
+    assert result["previous_archives"]==[] and result["recovery"] is None
+    assert not (ctx.journal.folder/"private-versions").exists()
+    assert not (ctx.journal.folder/"import-recovery").exists()
+    assert not list(ctx.journal.folder.glob("vh-crash-tx-*"))
     review=P.inspect_private(ctx,previous)
     P.import_private(ctx,previous,approval=review["token"])
     assert path.read_bytes()==b"NSFW variant"
@@ -211,3 +218,34 @@ def test_saved_export_corruption_blocks_public_zip(state):
         L.export_saved(ctx, archive, out, "Public")
     assert not (out/"Public.zip").exists()
     assert path.read_bytes() == b"modified"
+
+
+def test_switch_discards_unsaved_edition(state):
+    from copy import deepcopy
+    from vh_engine.ops import mod_library as L
+    ctx, r, path, src, out = state
+    saved = L.save(ctx, [r.id], "Manual")
+    restore(ctx,[r])
+    other = deepcopy(r)
+    other.id = "abcdef123456"
+    rel = next(iter(r.modified))
+    other.meta["sha"][rel] = sha(b"unsaved")
+    backup = ctx.journal.backup_path(other,rel)
+    backup.parent.mkdir(parents=True)
+    backup.write_bytes(b"original")
+    path.write_bytes(b"unsaved")
+    ctx.journal.commit(other)
+    review = P.inspect_private(ctx,saved)
+    result = P.import_private(ctx,saved,approval=review["token"])
+    assert path.read_bytes() == b"modified"
+    assert result["previous_archives"] == [] and result["recovery"] is None
+    assert len(L.entries(ctx.journal)) == 1
+    assert not (ctx.journal.folder/"private-versions").exists()
+    assert not (ctx.journal.folder/"import-recovery").exists()
+    assert not list(ctx.journal.folder.glob("vh-crash-tx-*"))
+    assert ctx.journal.backup_path(r,rel).read_bytes() == b"original"
+    legacy = ctx.journal.folder/"private-versions"
+    legacy.mkdir()
+    (legacy/"old.vhmod.zip").write_bytes(saved.read_bytes())
+    assert len(L.entries(ctx.journal)) == 1
+    assert len(L.entries(ctx.journal,include_legacy=True)) == 2

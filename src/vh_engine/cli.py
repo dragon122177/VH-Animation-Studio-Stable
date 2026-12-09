@@ -27,7 +27,7 @@ MEDIA = (CARD, arg('source', nargs='?'), arg('--frames', type=int, default=120),
          arg('--cell', type=int, default=1080), arg('--mode', choices=['full','square','matte','white'], default='full'),
          flag('--sharp'), arg('--preview'))
 VIDEO = MEDIA + (arg('--duration', type=float, default=4.8), arg('--size', type=int),
-                 flag('--pop'), flag('--no-pop'), arg('--donor'), flag('--replace-existing'))
+                 flag('--pop'), flag('--no-pop'), arg('--donor'), flag('--replace-existing'), flag('--save-source'))
 FXVIDEO = MEDIA + (arg('--duration', type=float, default=5.0), arg('--max-size', type=float), arg('--sound'), flag('--no-audio'))
 # Keep existing public command names, aliases, options and defaults.
 COMMANDS = [
@@ -220,7 +220,7 @@ class Session:
             common=dict(n=a.frames,cell=a.cell,duration=a.duration,mode=a.mode,sharp=a.sharp,preview_dir=a.preview)
             if action=='video':
                 donor=None if a.replace_existing else self.card(a.donor or '11016','cutin')
-                return cutin_flip.apply(ctx,cid,source,**common,size=a.size,pop=False if a.no_pop else True if a.pop else None,donor=donor,replace_existing=a.replace_existing)
+                return cutin_flip.apply(ctx,cid,source,**common,size=a.size,pop=False if a.no_pop else True if a.pop else None,donor=donor,replace_existing=a.replace_existing,save_source=a.save_source)
             video_audio=not a.no_audio and source.is_file() and audio.has_audio(source)
             label=a.sound or (runfx_flip.DEFAULT_CARRIER if video_audio else '')
             return runfx_flip.apply(ctx,cid,source,**common,max_size=a.max_size,se_label=label,video_audio=video_audio)

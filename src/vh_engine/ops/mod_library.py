@@ -25,10 +25,13 @@ def destination(journal, create=False):
     return folder
 
 
-def entries(journal):
-    """Read bounded metadata only. Activation still performs full validation."""
+def entries(journal, include_legacy=False):
+    """Browse explicitly saved editions; legacy automatic copies are opt-in."""
     result = []
-    for key, label in (("mod-library", "Saved"), ("private-versions", "Previous")):
+    folders = [("mod-library", "Saved")]
+    if include_legacy:
+        folders.append(("private-versions", "Legacy recovery"))
+    for key, label in folders:
         folder = P._safe(journal.folder, key)
         for path in sorted(children(folder)):
             if not path.name.endswith(P.SUFFIX) or not plain(path, "file"):
