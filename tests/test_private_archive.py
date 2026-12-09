@@ -203,7 +203,7 @@ def test_saved_export_corruption_blocks_public_zip(state):
     with ZipFile(archive) as z:
         contents = {n: z.read(n) for n in z.namelist()}
     member = "current/"+next(iter(r.modified))
-    contents[member] = b"corrupted"
+    contents[member] = b"tampered"
     with ZipFile(archive, "w") as z:
         for key, value in contents.items():
             z.writestr(key, value)
