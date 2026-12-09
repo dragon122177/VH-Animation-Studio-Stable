@@ -40,6 +40,7 @@ JOB_TITLES = {
     "private_archive.inspect_private": "Review private archive",
     "private_archive.export_private": "Export private VH archive", "private_archive.import_private": "Import private VH archive",
     "mod_library.save": "Save to local mod library",
+    "mod_library.export_saved": "Export saved variant", "mod_library.installed_status": "Verify installed variant", "mod_library.edit": "Edit variant metadata",
     "mod_export.export_mod": "Export installable mod ZIP", "tx.resync": "Restore registrations", "autosync.rebuild": "Rebuild animation", "autosync.link_source": "Save animation source", "tx.undo_ids": "Undo",
     "spine.port_card": "Importing a Spine cut-in", "spine.port_all": "Importing every Spine cut-in",
     "spine.check_all": "Checking Spine cut-ins",
@@ -77,7 +78,7 @@ JOB_TITLES["app._switch_and_inject"] = "Replacing an effect sound"
 
 HEAVY = {"cutin_flip.apply", "runfx_flip.apply", "runfx_flip.set_framing", "app._switch_and_inject",
          "cutin.reskin_import", "cutin.reskin_export", "sound.inject",
-         "installed_preview.sequence", "spine.port_card", "spine.port_all", "spine.check_all", "autosync.rebuild", "mod_export.export_mod", "private_archive.export_private", "private_archive.import_private", "private_archive.inspect_private", "mod_library.save"}
+         "installed_preview.sequence", "spine.port_card", "spine.port_all", "spine.check_all", "autosync.rebuild", "mod_export.export_mod", "private_archive.export_private", "private_archive.import_private", "private_archive.inspect_private", "mod_library.save", "mod_library.export_saved", "mod_library.installed_status"}
 
 
 def _job_key(fn):
@@ -925,15 +926,20 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
 
     def _browse_mod_library(self):
         from vh_engine.ops import mod_library as L
+        from PySide6.QtWidgets import QInputDialog
+        from pathlib import Path
         if not self.need_game() or self._busy:
             return
         dialog = QDialog(self)
         dialog.setWindowTitle("VH — Local mod library")
-        dialog.resize(720, 480)
+        dialog.resize(820, 510)
         layout = QVBoxLayout(dialog)
         search = QLineEdit()
-        search.setPlaceholderText("Search saved mod name, card ID or variant…")
+        search.setPlaceholderText("Search name, card ID or category…")
         layout.addWidget(search)
+        category = QComboBox()
+        category.addItems(["All categories", *L.CATEGORIES])
+        layout.addWidget(category)
         choices = QListWidget()
         layout.addWidget(choices, 1)
         try:
@@ -945,21 +951,61 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
             item = QListWidgetItem(row["display"])
             item.setData(Qt.UserRole, str(row["path"]) if row["valid"] else None)
             choices.addItem(item)
-        def filter_list(value):
-            for i in range(choices.count()):
+        action = [None]
+        def choose(value):
+            action[0] = value
+            dialog.accept()
+        go = _btn("Review / activate…", lambda: choose("activate"), "Primary")
+        verify = _btn("Verify installed", lambda: choose("verify"))
+        edit = _btn("Rename / classify…", lambda: choose("edit"))
+        export = _btn("Export saved ZIP…", lambda: choose("export"))
+        buttons = (go, verify, edit, export)
+        def selection(item, _=None):
+            for button in buttons:
+                button.setEnabled(bool(item and not item.isHidden() and item.data(Qt.UserRole)))
+        def filter_list(*_):
+            for i, row in enumerate(rows):
                 item = choices.item(i)
-                item.setHidden(value.casefold().strip() not in item.text().casefold())
+                item.setHidden(search.text().casefold().strip() not in item.text().casefold() or
+                               (category.currentIndex() != 0 and row.get("category") != category.currentText()))
             if choices.currentItem() and choices.currentItem().isHidden():
                 choices.setCurrentRow(-1)
+            selection(choices.currentItem())
         search.textChanged.connect(filter_list)
-        go = _btn("Review / activate variant…", dialog.accept, "Primary")
-        go.setEnabled(False)
-        choices.currentItemChanged.connect(lambda item, _: go.setEnabled(bool(item and item.data(Qt.UserRole))))
+        category.currentIndexChanged.connect(filter_list)
+        choices.currentItemChanged.connect(selection)
+        selection(None)
+        layout.addWidget(_row(verify, edit, export))
         layout.addWidget(_row(_btn("Close", dialog.reject), go))
-        if dialog.exec() == QDialog.Accepted and choices.currentItem():
-            path = choices.currentItem().data(Qt.UserRole)
-            if path:
-                self.on_private_import(path)
+        if dialog.exec() != QDialog.Accepted or not choices.currentItem():
+            return
+        row = rows[choices.currentRow()]
+        path = choices.currentItem().data(Qt.UserRole)
+        if not path:
+            return
+        if action[0] == "activate":
+            self.on_private_import(path)
+        elif action[0] == "verify":
+            def verified(result):
+                QMessageBox.information(self, "Installed variant", "\n".join(f'P{r["card"]} {r["label"]}: {r["status"]}' for r in result))
+            self.run(L.installed_status, path, done=verified)
+        elif action[0] == "edit":
+            title, ok = QInputDialog.getText(self, "Rename variant", "Local display name:", text=row["title"])
+            if not ok:
+                return
+            tag, ok = QInputDialog.getItem(self, "Classify variant", "Category:", list(L.CATEGORIES), L.CATEGORIES.index(row["category"]), False)
+            if ok:
+                self.run(L.edit, path, title, tag)
+        elif action[0] == "export":
+            name, ok = QInputDialog.getText(self, "Export saved variant", "Public ZIP name (choose what recipients will see):", text="VCVH - Animation")
+            if not ok:
+                return
+            root = Path(__file__).resolve().parents[3]
+            folder = QFileDialog.getExistingDirectory(self, "Public ZIP destination", str(root / "Exports" if (root / "Exports").is_dir() else root))
+            if folder:
+                def exported(result):
+                    QMessageBox.information(self, "Export saved variant", f"Created:\n{result}" if result else "Dry run verified; no ZIP created.")
+                self.run(L.export_saved, path, folder, name, done=exported)
 
     def on_private_import(self, path=None):
         from vh_engine.ops import private_archive as P

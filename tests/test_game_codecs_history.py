@@ -40,8 +40,13 @@ def test_card_codec():
 def test_existing_history_unchanged(tmp_path,monkeypatch):
     monkeypatch.setenv('LOCALAPPDATA',str(tmp_path))
     monkeypatch.delenv('VH_HOME',raising=False)
-    root=Path(__file__).resolve().parents[1]
-    expected=root/'data' if (root/'VH-PORTABLE').is_file() else tmp_path/'VH'
+    from vh_engine.installation import settings
+    root=tmp_path/'studio'
+    root.mkdir()
+    monkeypatch.setattr(settings, 'installation_root', lambda: root)
+    assert home_dir()==root/'data'
+    (tmp_path/'VH').mkdir()
+    expected=tmp_path/'VH'
     assert home_dir()==expected
     existing=tmp_path/'existing-data'
     journal=Journal(existing/'game'); journal.commit(Record('cutin.video',123,id='stable'))

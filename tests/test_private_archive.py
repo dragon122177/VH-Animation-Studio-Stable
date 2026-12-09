@@ -165,3 +165,49 @@ def test_local_library_round_trip(state):
     restore(ctx, [r])
     P.import_private(ctx, rows[0]["path"])
     assert path.read_bytes() == b"modified"
+
+
+def test_saved_variant_public_export_without_install(state):
+    from vh_engine.ops import mod_library as L
+    ctx, r, path, src, out = state
+    archive = L.save(ctx, [r.id], "Private edition")
+    restore(ctx, [r])
+    before = ctx.journal.file.read_bytes()
+    public = L.export_saved(ctx, archive, out, "Public edition")
+    assert path.read_bytes() == b"original"
+    assert ctx.journal.file.read_bytes() == before
+    with ZipFile(public) as z:
+        rel = next(iter(r.modified))
+        assert set(z.namelist()) == {"0000/"+rel, "Installation.txt"}
+        assert z.read("0000/"+rel) == b"modified"
+        assert b"Private edition" not in z.read("Installation.txt")
+
+
+def test_library_metadata_and_live_status(state):
+    from vh_engine.ops import mod_library as L
+    ctx, r, path, src, out = state
+    archive = L.save(ctx, [r.id], "Edition")
+    before = archive.read_bytes()
+    L.edit(ctx, archive, "Alternative edition", "Alternative")
+    assert archive.read_bytes() == before
+    assert L.entries(ctx.journal)[0]["category"] == "Alternative"
+    assert L.installed_status(ctx, archive)[0]["status"] == "Installed / registered"
+    restore(ctx, [r])
+    assert L.installed_status(ctx, archive)[0]["status"] == "Not active or incomplete"
+
+
+def test_saved_export_corruption_blocks_public_zip(state):
+    from vh_engine.ops import mod_library as L
+    ctx, r, path, src, out = state
+    archive = L.save(ctx, [r.id], "Edition")
+    with ZipFile(archive) as z:
+        contents = {n: z.read(n) for n in z.namelist()}
+    member = "current/"+next(iter(r.modified))
+    contents[member] = b"corrupted"
+    with ZipFile(archive, "w") as z:
+        for key, value in contents.items():
+            z.writestr(key, value)
+    with pytest.raises(VHError, match="checksum"):
+        L.export_saved(ctx, archive, out, "Public")
+    assert not (out/"Public.zip").exists()
+    assert path.read_bytes() == b"modified"
