@@ -145,9 +145,9 @@ class LibraryPanel(QWidget):
             self.cards.addItem(item)
             target = item
             groups = L.card_groups(rows)
-            for group in sorted(groups, key=lambda g: (self.names.get(g["id"], g["label"]).casefold(), g["id"])):
+            for group in sorted(groups, key=lambda g: (str(self.names.get(g["id"]) or g["label"]).casefold(), g["id"])):
                 cid = group["id"]
-                title = self.names.get(cid, group["label"])
+                title = str(self.names.get(cid) or group["label"])
                 item = QListWidgetItem(f"{title}\nP{cid}  ·  {len(group['editions'])} saved")
                 item.setData(Qt.UserRole, cid)
                 item.setSizeHint(QSize(0, 56))
@@ -155,7 +155,8 @@ class LibraryPanel(QWidget):
                 if cid == card:
                     target = item
             self.cards.setCurrentItem(target)
-        self.filter_cards()
+        with QSignalBlocker(self.cards):
+            self.filter_cards()
         self.refresh_filters(reset=not same)
         self.render_editions(preferred=selected)
         readable = sum(1 for r in rows if r["valid"])

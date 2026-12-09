@@ -631,10 +631,10 @@
     },
     {
       "path": "src/vh_engine/gui/mod_library_panel.py",
-      "sha256": "b48a03363d0abde58306ec3baa33da8b2ea568b54e9e89aa66029323b70d564f",
+      "sha256": "176911db9933e8e1501a7e865169d6fb37a4a120c5a7fd5fca018875cd107aa7",
       "previous": [
         null,
-        "b48a03363d0abde58306ec3baa33da8b2ea568b54e9e89aa66029323b70d564f"
+        "176911db9933e8e1501a7e865169d6fb37a4a120c5a7fd5fca018875cd107aa7"
       ]
     },
     {
