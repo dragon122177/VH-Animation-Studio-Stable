@@ -291,3 +291,72 @@ def test_saved_preview_refuses_corruption(state, monkeypatch):
     assert path.read_bytes() == b"modified"
     with pytest.raises(VHError, match="Card is not"):
         L.preview_saved(ctx, archive, 99999)
+
+
+def test_collection_metadata_duplicate_hint_and_manual_delete(state):
+    from vh_engine.ops import mod_library as L
+    ctx, r, path, src, out = state
+    a = L.save(ctx, [r.id], "First")
+    b = L.save(ctx, [r.id], "Second")
+    before = a.read_bytes()
+    L.edit(ctx, a, "First edition", "SFW", "My collection")
+    L.edit(ctx, a, "First renamed", "SFW")
+    rows = L.entries(ctx.journal)
+    assert rows[0]["collection"] == "My collection"
+    assert rows[0]["size"] == len(before)
+    assert all("Possible duplicate payload" in row["display"] for row in rows)
+    assert a.read_bytes() == before
+    token = L.delete_token(ctx.journal, a)
+    ctx.dry_run = True
+    assert L.delete_saved(ctx, a, token) is False and a.is_file()
+    ctx.dry_run = False
+    L.edit(ctx, a, "Changed", "SFW", "Other")
+    with pytest.raises(VHError, match="changed"):
+        L.delete_saved(ctx, a, token)
+    token = L.delete_token(ctx.journal, a)
+    journal_before = ctx.journal.file.read_bytes()
+    assert L.delete_saved(ctx, a, token) is True
+    assert not a.exists() and not L._sidecar(a).exists() and b.is_file()
+    assert path.read_bytes() == b"modified"
+    assert ctx.journal.file.read_bytes() == journal_before
+    assert all(ctx.journal.backup_path(r, rel).read_bytes() == b"original" for rel in r.modified)
+    assert not (ctx.journal.folder/"private-versions").exists()
+
+
+def test_export_multiple_distinct_cards_and_reject_conflicting_editions(state, monkeypatch):
+    from vh_engine.ops import mod_library as L
+    ctx, r, path, src, out = state
+    a = L.save(ctx, [r.id], "Private first")
+    duplicate = L.save(ctx, [r.id], "Private alternate")
+    with pytest.raises(VHError, match="one variant per card"):
+        L.export_selection(ctx, [a, duplicate], out, "Conflicting")
+    assert not (out/"Conflicting.zip").exists()
+    card = 22222
+    logical = f"Duel/Timeline/Duel/MonsterCutIn/tcg/P{card}/P{card}Timeline"
+    h = get_crc(logical)
+    rel = f"{h[:2]}/{h}"
+    other_path = ctx.game.abs(rel)
+    other_path.parent.mkdir(exist_ok=True)
+    other_path.write_bytes(b"second mod")
+    other = Record("cutin.video", card, meta={"native_video":True,"group":"test",
+        "original_hashes":{logical:sha(b"second original")}, "sha":{rel:sha(b"second mod")}})
+    other.modified[rel] = backup_name(rel)
+    backup = ctx.journal.backup_path(other,rel)
+    backup.parent.mkdir(parents=True)
+    backup.write_bytes(b"second original")
+    ctx.journal.commit(other)
+    monkeypatch.setattr(E, "_registered", lambda ctx: {r.card, card})
+    b = L.save(ctx, [other.id], "Private second")
+    restore(ctx, [r, other])
+    journal_before = ctx.journal.file.read_bytes()
+    public = L.export_selection(ctx, [a,b], out, "Public collection")
+    with ZipFile(public) as z:
+        first = next(iter(r.modified))
+        assert set(z.namelist()) == {"0000/"+first, "0000/"+rel, "Installation.txt"}
+        assert z.read("0000/"+first) == b"modified"
+        assert z.read("0000/"+rel) == b"second mod"
+        assert b"Private first" not in z.read("Installation.txt")
+    assert path.read_bytes() == b"original"
+    assert other_path.read_bytes() == b"second original"
+    assert ctx.journal.file.read_bytes() == journal_before
+    assert not list(out.glob(".vh-export-*"))

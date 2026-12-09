@@ -4,12 +4,12 @@ import json
 import os
 from pathlib import Path
 import tempfile
-from contextlib import nullcontext
+from contextlib import nullcontext, ExitStack
 from zipfile import ZipFile, BadZipFile, ZIP_DEFLATED
 
 from vh_engine import progress
 from vh_engine.ops import mod_export as E
-from vh_engine.studio.services import replace_bytes
+from vh_engine.studio.services import replace_bytes, JsonList
 
 from vh_engine.bootstrap.storage import children, plain
 from vh_engine.ops import private_archive as P
@@ -38,7 +38,7 @@ def entries(journal, include_legacy=False):
                 continue
             try:
                 with ZipFile(path) as z:
-                    records, _, _ = P._load(z)
+                    records, _, files = P._load(z)
                     doc = json.loads(z.read("private.json"))
                     labels = doc.get("labels", {})
                     if not isinstance(labels, dict):
@@ -47,13 +47,28 @@ def entries(journal, include_legacy=False):
                     meta = _metadata(path)
                     title = meta.get("title", title)
                     category = meta.get("category", "Unclassified")
+                    collection = meta.get("collection", "")
                     cards = ", ".join(f'P{r.card} {str(labels.get(str(r.card), ""))[:120]}' for r in records)
-                    result.append({"path": path, "valid": True,
-                                   "display": f"{title[:100]} | {category} | {label} | {cards}", "title": title, "category": category,
+                    size = path.stat().st_size
+                    payload = sorted((member, entry["sha256"]) for member, entry in files.items()
+                                     if member.startswith("current/"))
+                    signature = hashlib.sha256(json.dumps(payload, separators=(",", ":")).encode()).hexdigest()
+                    result.append({"path": path, "valid": True, "legacy": key != "mod-library",
+                                   "display": f"{title[:100]} | {category} | {collection or 'No collection'} | {label} | {cards} | {size / 1024**2:,.1f} MiB",
+                                   "title": title, "category": category, "collection": collection, "size": size,
+                                   "signature": signature,
                                    "cards": [{"id": r.card, "label": str(labels.get(str(r.card), r.card))} for r in records]})
             except (VHError, OSError, ValueError, TypeError, KeyError, BadZipFile, RuntimeError):
                 result.append({"path": path, "valid": False,
                                "display": f"{path.name} | Unreadable — retained"})
+    counts = {}
+    for row in result:
+        if row["valid"]:
+            sig = row["signature"]
+            counts[sig] = counts.get(sig, 0) + 1
+    for row in result:
+        if row["valid"] and counts[row["signature"]] > 1:
+            row["display"] += " | Possible duplicate payload"
     return result
 
 
@@ -93,21 +108,27 @@ def _metadata(path):
     if (not isinstance(data, dict) or data.get("category") not in CATEGORIES or
             not isinstance(data.get("title"), str) or E._name(data["title"]) != data["title"]):
         raise VHError("Invalid variant metadata.")
+    collection = data.get("collection", "")
+    if not isinstance(collection, str) or (collection and E._name(collection) != collection):
+        raise VHError("Invalid collection name.")
     return data
 
 
-def edit(ctx, archive, title, category):
+def edit(ctx, archive, title, category, collection=None):
     """Change local display metadata without rewriting multi-GB archives."""
     ctx.guard()
     path = _member(ctx.journal, archive)
     title = E._name(title)
     if category not in CATEGORIES:
         raise VHError("Invalid variant category.")
-    _metadata(path)
+    old = _metadata(path)
+    collection = old.get("collection", "") if collection is None else collection.strip()
+    if collection:
+        collection = E._name(collection)
     with ZipFile(path) as z:
         P._load(z)
     if not ctx.dry_run:
-        replace_bytes(_sidecar(path), json.dumps({"title": title, "category": category},
+        replace_bytes(_sidecar(path), json.dumps({"title": title, "category": category, "collection": collection},
                       ensure_ascii=False).encode("utf-8"))
     return title
 
@@ -132,10 +153,58 @@ def installed_status(ctx, archive):
         return rows
 
 
-def export_saved(ctx, archive, out, name, message=None, include_manifest=False):
-    """Produce the normal public ZIP from verified archive bytes; never install."""
+def delete_token(journal, archive):
+    """Bind explicit deletion to the selected file identity and its sidecar."""
+    path = _member(journal, archive)
+    if path.parent != destination(journal):
+        raise VHError("Legacy recovery archives are not deleted by the library.")
+    def identity(p):
+        if not p.exists() and not p.is_symlink():
+            return None
+        if not plain(p, "file"):
+            raise VHError("Unsafe library deletion target.")
+        st = p.stat()
+        return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+    return (identity(path), identity(_sidecar(path)))
+
+
+def delete_saved(ctx, archive, approval):
+    """Delete just one explicitly selected saved archive; never touch game or originals."""
     ctx.guard()
-    path = _member(ctx.journal, archive)
+    if ctx.dry_run:
+        if delete_token(ctx.journal, archive) != approval:
+            raise VHError("Saved edition changed. Review deletion again.")
+        return False
+    with JsonList(ctx.journal.folder / "vh-operation").exclusive():
+        ctx.guard()
+        path = _member(ctx.journal, archive)
+        if delete_token(ctx.journal, path) != approval:
+            raise VHError("Saved edition changed. Review deletion again.")
+        # Remove metadata first. If unlinking the archive fails, its payload
+        # remains intact and browse can reconstruct the original title.
+        _sidecar(path).unlink(missing_ok=True)
+        path.unlink()
+        return True
+
+
+def export_saved(ctx, archive, out, name, message=None, include_manifest=False):
+    """Compatibility wrapper for a single saved variant."""
+    return export_selection(ctx, [archive], out, name, message, include_manifest)
+
+
+def export_selection(ctx, archives, out, name, message=None, include_manifest=False):
+    """Stream an explicitly selected set into one public ZIP, without installing.
+
+    Never merge competing editions of a card or overlapping resource paths.
+    Every member is verified, but private originals, recipes and metadata are
+    excluded from the output.
+    """
+    ctx.guard()
+    if not isinstance(archives, (list, tuple)) or not 1 <= len(archives) <= 64:
+        raise VHError("Select between 1 and 64 saved archives.")
+    paths = [_member(ctx.journal, archive) for archive in archives]
+    if len(set(paths)) != len(paths):
+        raise VHError("Duplicate archive selection.")
     name = E._name(name)
     out = Path(out).resolve()
     if not out.is_dir() or out.is_relative_to(ctx.game.root.resolve()):
@@ -148,42 +217,59 @@ def export_saved(ctx, archive, out, name, message=None, include_manifest=False):
     tmp = None
     reserved = False
     try:
-        with ZipFile(path) as source:
-            records, required, files = P._load(source)
-            labels = json.loads(source.read("private.json")).get("labels", {})
-            if not isinstance(labels, dict):
-                raise VHError("Invalid archive labels.")
-            manifest = {"format": "vh-direct-mod-1", "name": name,
-                        "animations": [{"id": r.card, "name": str(labels.get(str(r.card), r.card))} for r in records], "files": []}
+        with ExitStack() as stack:
+            manifest = {"format": "vh-direct-mod-1", "name": name, "animations": [], "files": []}
+            batches, cards, resources = [], set(), set()
+            total = 0
+            for path in paths:
+                source = stack.enter_context(ZipFile(path))
+                records, required, files = P._load(source)
+                labels = json.loads(source.read("private.json")).get("labels", {})
+                if not isinstance(labels, dict):
+                    raise VHError("Invalid archive labels.")
+                current = {}
+                for r in records:
+                    if r.card in cards:
+                        raise VHError(f"P{r.card}: select only one variant per card.")
+                    cards.add(r.card)
+                    manifest["animations"].append({"id": r.card, "name": str(labels.get(str(r.card), r.card))})
+                    for rel, old in P._originals(r).items():
+                        if rel in resources:
+                            raise VHError("Selected archives contain overlapping resources: "+rel)
+                        resources.add(rel)
+                        current["current/"+rel] = (r.card, rel, old, r.meta["sha"][rel])
+                batches.append((source, required, files, current))
+                total += len(required)
             instructions = E._installation_text(name, manifest["animations"], message, include_manifest)
-            current = {"current/"+rel: (r.card, rel, old, r.meta["sha"][rel])
-                       for r in records for rel, old in P._originals(r).items()}
             if not ctx.dry_run:
                 with tempfile.NamedTemporaryFile(dir=out, prefix=".vh-export-", suffix=".tmp", delete=False) as f:
                     tmp = Path(f.name)
+            completed = 0
             with (ZipFile(tmp, "w", ZIP_DEFLATED, compresslevel=3) if tmp else nullcontext(None)) as target:
-                for i, (member, (sha1, sha256)) in enumerate(sorted(required.items()), 1):
-                    row = current.get(member)
-                    h1, h2, size = hashlib.sha1(), hashlib.sha256(), 0
-                    output = target.open("0000/"+row[1], "w", force_zip64=True) if target is not None and row else nullcontext(None)
-                    with source.open(member) as incoming, output as outgoing:
-                        for block in iter(lambda: incoming.read(1024*1024), b""):
-                            size += len(block)
-                            if size > files[member]["size"]:
-                                raise VHError("Archive size mismatch: "+member)
-                            h1.update(block)
-                            h2.update(block)
-                            if outgoing is not None:
-                                outgoing.write(block)
-                    digest = h2.hexdigest()
-                    if (size != files[member]["size"] or digest != files[member]["sha256"] or
-                            (sha1 and h1.hexdigest()[:16] != sha1) or (sha256 and digest != sha256)):
-                        raise VHError("Archive checksum mismatch: "+member)
-                    if row:
-                        card, rel, old, new = row
-                        manifest["files"].append({"path":"0000/"+rel, "animation_id":card,
-                                                  "original_sha1_16":old, "modified_sha1_16":new, "sha256":digest})
-                    progress.tick("Verifying saved archive", i, len(required))
+                for source, required, files, current in batches:
+                    for member, (sha1, sha256) in sorted(required.items()):
+                        row = current.get(member)
+                        h1, h2, size = hashlib.sha1(), hashlib.sha256(), 0
+                        output = target.open("0000/"+row[1], "w", force_zip64=True) if target is not None and row else nullcontext(None)
+                        with source.open(member) as incoming, output as outgoing:
+                            for block in iter(lambda: incoming.read(1024*1024), b""):
+                                size += len(block)
+                                if size > files[member]["size"]:
+                                    raise VHError("Archive size mismatch: "+member)
+                                h1.update(block)
+                                h2.update(block)
+                                if outgoing is not None:
+                                    outgoing.write(block)
+                        digest = h2.hexdigest()
+                        if (size != files[member]["size"] or digest != files[member]["sha256"] or
+                                (sha1 and h1.hexdigest()[:16] != sha1) or (sha256 and digest != sha256)):
+                            raise VHError("Archive checksum mismatch: "+member)
+                        if row:
+                            card, rel, old, new = row
+                            manifest["files"].append({"path":"0000/"+rel, "animation_id":card,
+                                                      "original_sha1_16":old, "modified_sha1_16":new, "sha256":digest})
+                        completed += 1
+                        progress.tick("Verifying saved archives", completed, total)
                 if target is not None:
                     if include_manifest:
                         target.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))

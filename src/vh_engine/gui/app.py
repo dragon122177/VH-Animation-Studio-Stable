@@ -40,7 +40,7 @@ JOB_TITLES = {
     "private_archive.inspect_private": "Review private archive",
     "private_archive.export_private": "Export private VH archive", "private_archive.import_private": "Import private VH archive",
     "mod_library.save": "Save to local mod library",
-    "mod_library.export_saved": "Export saved variant", "mod_library.installed_status": "Verify installed variant", "mod_library.edit": "Edit variant metadata", "mod_library.preview_saved": "Preview saved animation",
+    "mod_library.export_saved": "Export saved variant", "mod_library.installed_status": "Verify installed variant", "mod_library.edit": "Edit variant metadata", "mod_library.preview_saved": "Preview saved animation", "mod_library.export_selection": "Export selected variants", "mod_library.delete_saved": "Delete saved variant",
     "mod_export.export_mod": "Export installable mod ZIP", "tx.resync": "Restore registrations", "autosync.rebuild": "Rebuild animation", "autosync.link_source": "Save animation source", "tx.undo_ids": "Undo",
     "spine.port_card": "Importing a Spine cut-in", "spine.port_all": "Importing every Spine cut-in",
     "spine.check_all": "Checking Spine cut-ins",
@@ -78,7 +78,7 @@ JOB_TITLES["app._switch_and_inject"] = "Replacing an effect sound"
 
 HEAVY = {"cutin_flip.apply", "runfx_flip.apply", "runfx_flip.set_framing", "app._switch_and_inject",
          "cutin.reskin_import", "cutin.reskin_export", "sound.inject",
-         "installed_preview.sequence", "spine.port_card", "spine.port_all", "spine.check_all", "autosync.rebuild", "mod_export.export_mod", "private_archive.export_private", "private_archive.import_private", "private_archive.inspect_private", "mod_library.save", "mod_library.export_saved", "mod_library.installed_status", "mod_library.preview_saved"}
+         "installed_preview.sequence", "spine.port_card", "spine.port_all", "spine.check_all", "autosync.rebuild", "mod_export.export_mod", "private_archive.export_private", "private_archive.import_private", "private_archive.inspect_private", "mod_library.save", "mod_library.export_saved", "mod_library.installed_status", "mod_library.preview_saved", "mod_library.export_selection"}
 
 
 def _job_key(fn):
@@ -932,19 +932,24 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
             return
         dialog = QDialog(self)
         dialog.setWindowTitle("VH — Local mod library")
-        dialog.resize(820, 550)
+        dialog.resize(1040, 620)
         layout = QVBoxLayout(dialog)
         search = QLineEdit()
         search.setPlaceholderText("Search name, card ID or category…")
         layout.addWidget(search)
         category = QComboBox()
         category.addItems(["All categories", *L.CATEGORIES])
-        layout.addWidget(category)
+        collection = QComboBox()
+        card_filter = QComboBox()
+        layout.addWidget(_row(category, collection, card_filter))
         legacy = QCheckBox("Show legacy automatic recovery archives")
         legacy.setChecked(False)
         layout.addWidget(legacy)
         choices = QListWidget()
+        choices.setSelectionMode(QAbstractItemView.ExtendedSelection)
         layout.addWidget(choices, 1)
+        storage = QLabel()
+        layout.addWidget(storage)
         rows = []
         def populate():
             try:
@@ -954,6 +959,16 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
                 return
             choices.clear()
             rows[:] = loaded
+            for combo, values, first in (
+                    (collection, sorted({r["collection"] for r in rows if r["valid"] and r["collection"]}, key=str.casefold), "All collections"),
+                    (card_filter, sorted({c["id"] for r in rows if r["valid"] for c in r["cards"]}), "All cards")):
+                with QSignalBlocker(combo):
+                    combo.clear()
+                    combo.addItem(first, None)
+                    if combo is collection:
+                        combo.addItem("No collection", "")
+                    for value in values:
+                        combo.addItem(str(value) if combo is collection else f"P{value}", value)
             for row in rows:
                 item = QListWidgetItem(row["display"])
                 item.setData(Qt.UserRole, str(row["path"]) if row["valid"] else None)
@@ -968,34 +983,49 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
         edit = _btn("Rename / classify…", lambda: choose("edit"))
         export = _btn("Export saved ZIP…", lambda: choose("export"))
         preview = _btn("Preview saved…", lambda: choose("preview"))
-        buttons = (go, verify, edit, export, preview)
-        def selection(item, _=None):
-            for button in buttons:
-                button.setEnabled(bool(item and not item.isHidden() and item.data(Qt.UserRole)))
+        delete = _btn("Delete saved…", lambda: choose("delete"), "Danger")
+        singles = (go, verify, edit, preview)
+        def selected_rows():
+            return [rows[choices.row(item)] for item in choices.selectedItems()
+                    if not item.isHidden() and item.data(Qt.UserRole)]
+        def selection(*_):
+            picked = selected_rows()
+            for button in singles:
+                button.setEnabled(len(picked) == 1)
+            export.setEnabled(1 <= len(picked) <= 64)
+            delete.setEnabled(len(picked) == 1 and not picked[0]["legacy"])
+            total = sum(r.get("size", 0) for r in rows)
+            size = sum(r.get("size", 0) for r in picked)
+            storage.setText(f"{len(picked)} selected · {size / 1024**2:,.1f} MiB | Listed readable archives: {total / 1024**2:,.1f} MiB (archive bytes)")
         def filter_list(*_):
             for i, row in enumerate(rows):
                 item = choices.item(i)
                 item.setHidden(search.text().casefold().strip() not in item.text().casefold() or
-                               (category.currentIndex() != 0 and row.get("category") != category.currentText()))
-            if choices.currentItem() and choices.currentItem().isHidden():
-                choices.setCurrentRow(-1)
-            selection(choices.currentItem())
+                               (category.currentIndex() != 0 and row.get("category") != category.currentText()) or
+                               (collection.currentIndex() != 0 and row.get("collection") != collection.currentData()) or
+                               (card_filter.currentIndex() != 0 and card_filter.currentData() not in {c["id"] for c in row.get("cards", [])}))
+                if item.isHidden():
+                    item.setSelected(False)
+            selection()
         search.textChanged.connect(filter_list)
         category.currentIndexChanged.connect(filter_list)
-        choices.currentItemChanged.connect(selection)
+        collection.currentIndexChanged.connect(filter_list)
+        card_filter.currentIndexChanged.connect(filter_list)
+        choices.itemSelectionChanged.connect(selection)
         def reload_legacy(*_):
             populate()
             filter_list()
         legacy.toggled.connect(reload_legacy)
-        selection(None)
+        selection()
         layout.addWidget(_row(preview, verify, edit, export))
-        layout.addWidget(_row(_btn("Close", dialog.reject), go))
-        if dialog.exec() != QDialog.Accepted or not choices.currentItem():
+        layout.addWidget(_row(delete, _btn("Close", dialog.reject), go))
+        if dialog.exec() != QDialog.Accepted:
             return
-        row = rows[choices.currentRow()]
-        path = choices.currentItem().data(Qt.UserRole)
-        if not path:
+        picked = selected_rows()
+        if not picked or (action[0] != "export" and len(picked) != 1):
             return
+        row = picked[0]
+        path = str(row["path"])
         if action[0] == "activate":
             self.on_private_import(path)
         elif action[0] == "preview":
@@ -1021,8 +1051,21 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
             if not ok:
                 return
             tag, ok = QInputDialog.getItem(self, "Classify variant", "Category:", list(L.CATEGORIES), L.CATEGORIES.index(row["category"]), False)
+            if not ok:
+                return
+            group, ok = QInputDialog.getText(self, "Collection", "Local collection name (empty = no collection):", text=row["collection"])
             if ok:
-                self.run(L.edit, path, title, tag)
+                self.run(L.edit, path, title, tag, group)
+        elif action[0] == "delete":
+            try:
+                token = L.delete_token(self.ctx.journal, path)
+            except (VHError, OSError) as exc:
+                QMessageBox.warning(self, "Delete saved variant", str(exc))
+                return
+            if self._confirm(f'Permanently delete "{row["title"]}" ({row["size"] / 1024**2:,.1f} MiB) from the library? No backup or recycle copy will be created. The installed animation and original backups will not be changed.'):
+                def deleted(result):
+                    QMessageBox.information(self, "Delete saved variant", "Saved edition deleted." if result else "Dry run — nothing deleted.")
+                self.run(L.delete_saved, path, token, done=deleted)
         elif action[0] == "export":
             name, ok = QInputDialog.getText(self, "Export saved variant", "Public ZIP name (choose what recipients will see):", text="VCVH - Animation")
             if not ok:
@@ -1032,7 +1075,7 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
             if folder:
                 def exported(result):
                     QMessageBox.information(self, "Export saved variant", f"Created:\n{result}" if result else "Dry run verified; no ZIP created.")
-                self.run(L.export_saved, path, folder, name, done=exported)
+                self.run(L.export_selection, [str(r["path"]) for r in picked], folder, name, done=exported)
 
     def on_private_import(self, path=None):
         from vh_engine.ops import private_archive as P
