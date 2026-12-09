@@ -1,5 +1,5 @@
 """Local archive library. Existing private archives remain the source of truth."""
-from pathlib import Path
+import json
 from zipfile import ZipFile, BadZipFile
 
 from vh_engine.bootstrap.storage import children, plain
@@ -27,7 +27,6 @@ def entries(journal):
             try:
                 with ZipFile(path) as z:
                     records, _, _ = P._load(z)
-                    import json
                     doc = json.loads(z.read("private.json"))
                     labels = doc.get("labels", {})
                     if not isinstance(labels, dict):
@@ -40,3 +39,13 @@ def entries(journal):
                 result.append({"path": path, "valid": False,
                                "display": f"{path.name} | Unreadable — retained"})
     return result
+
+
+def save(ctx, record_ids, name, labels=None):
+    """Use the established private archive writer and worker's dry-run context."""
+    ctx.guard()
+    folder = destination(ctx.journal, create=not ctx.dry_run)
+    # The archive writer needs an existing directory even for a dry run.
+    if ctx.dry_run and not folder.is_dir():
+        folder = ctx.journal.folder
+    return P.export_private(ctx, record_ids, folder, name, labels=labels)

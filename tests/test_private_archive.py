@@ -153,3 +153,15 @@ def test_approval_invalidated_if_live_bytes_change(state):
     with pytest.raises(VHError,match="confirmation required"):
         P.import_private(ctx,archive,approval=review["token"])
     assert path.read_bytes()==b"second unknown" and ctx.journal.load()==[]
+
+
+def test_local_library_round_trip(state):
+    from vh_engine.ops import mod_library as L
+    ctx, r, path, src, out = state
+    archive = L.save(ctx, [r.id], "Edition A")
+    assert archive.parent == ctx.journal.folder / "mod-library"
+    rows = L.entries(ctx.journal)
+    assert len(rows) == 1 and rows[0]["valid"] and "P14297" in rows[0]["display"]
+    restore(ctx, [r])
+    P.import_private(ctx, rows[0]["path"])
+    assert path.read_bytes() == b"modified"

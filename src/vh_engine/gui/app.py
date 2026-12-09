@@ -39,6 +39,7 @@ JOB_TITLES = {
     "installed_preview.sequence": "Read installed animation frames",
     "private_archive.inspect_private": "Review private archive",
     "private_archive.export_private": "Export private VH archive", "private_archive.import_private": "Import private VH archive",
+    "mod_library.save": "Save to local mod library",
     "mod_export.export_mod": "Export installable mod ZIP", "tx.resync": "Restore registrations", "autosync.rebuild": "Rebuild animation", "autosync.link_source": "Save animation source", "tx.undo_ids": "Undo",
     "spine.port_card": "Importing a Spine cut-in", "spine.port_all": "Importing every Spine cut-in",
     "spine.check_all": "Checking Spine cut-ins",
@@ -76,7 +77,7 @@ JOB_TITLES["app._switch_and_inject"] = "Replacing an effect sound"
 
 HEAVY = {"cutin_flip.apply", "runfx_flip.apply", "runfx_flip.set_framing", "app._switch_and_inject",
          "cutin.reskin_import", "cutin.reskin_export", "sound.inject",
-         "installed_preview.sequence", "spine.port_card", "spine.port_all", "spine.check_all", "autosync.rebuild", "mod_export.export_mod", "private_archive.export_private", "private_archive.import_private", "private_archive.inspect_private"}
+         "installed_preview.sequence", "spine.port_card", "spine.port_all", "spine.check_all", "autosync.rebuild", "mod_export.export_mod", "private_archive.export_private", "private_archive.import_private", "private_archive.inspect_private", "mod_library.save"}
 
 
 def _job_key(fn):
@@ -916,7 +917,12 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
         layout.addWidget(search)
         choices = QListWidget()
         layout.addWidget(choices, 1)
-        for row in L.entries(self.ctx.journal):
+        try:
+            rows = L.entries(self.ctx.journal)
+        except (VHError, OSError) as exc:
+            QMessageBox.warning(self, "Local mod library", str(exc))
+            return
+        for row in rows:
             item = QListWidgetItem(row["display"])
             item.setData(Qt.UserRole, str(row["path"]) if row["valid"] else None)
             choices.addItem(item)
@@ -924,6 +930,8 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
             for i in range(choices.count()):
                 item = choices.item(i)
                 item.setHidden(value.casefold().strip() not in item.text().casefold())
+            if choices.currentItem() and choices.currentItem().isHidden():
+                choices.setCurrentRow(-1)
         search.textChanged.connect(filter_list)
         go = _btn("Review / activate variant…", dialog.accept, "Primary")
         go.setEnabled(False)
@@ -1094,16 +1102,15 @@ class Main(QMainWindow, AnimationWorkspace, EffectsWorkspace):
             return
         if library:
             from vh_engine.ops import mod_library as L
-            try:
-                folder = str(L.destination(self.ctx.journal, create=not self.ctx.dry_run))
-            except (VHError, OSError) as exc:
-                QMessageBox.warning(self, "Local mod library", str(exc))
-                return
-            if self.ctx.dry_run and not os.path.isdir(folder):
-                QMessageBox.information(self, "Dry run", "No library folder created. Disable dry run to save a variant.")
-                return
-        else:
-            folder = QFileDialog.getExistingDirectory(self, "Save installable mod ZIP to")
+            ids = selected()
+            selected_cards = {r.card for r in records if r.id in ids}
+            def saved(path):
+                QMessageBox.information(self, "Local mod library", f"Saved inside VH data:\n{path}" if path is not None else "Dry run verified. No variant saved.")
+            self.run(L.save, ids, name.text(), labels={c: labels[c] for c in selected_cards}, done=saved)
+            return
+        from pathlib import Path
+        default_export = Path(__file__).resolve().parents[3] / "Exports"
+        folder = QFileDialog.getExistingDirectory(self, "Save installable mod ZIP to", str(default_export if default_export.is_dir() else default_export.parent))
         if folder:
             def complete(path):
                 if path is not None:
